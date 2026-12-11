@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "node -e \"const fs=require('node:fs');fs.mkdirSync('.vercel-public',{recursive:true});fs.writeFileSync('.vercel-public/robots.txt',['User-agent: *','Disallow: /',''].join(String.fromCharCode(10)));fs.copyFileSync('favicon.png','.vercel-public/favicon.png');fs.copyFileSync('favicon.ico','.vercel-public/favicon.ico');fs.copyFileSync('favicon.png','.vercel-public/apple-touch-icon.png');\"",
+  "buildCommand": "npm run build:vercel",
   "outputDirectory": ".vercel-public",
   "functions": {
     "api/index.ts": {

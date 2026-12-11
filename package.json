@@ -9,6 +9,7 @@
     "start": "node server/index.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsc",
+    "build:vercel": "node -e \"const fs=require('node:fs');fs.mkdirSync('.vercel-public',{recursive:true});fs.writeFileSync('.vercel-public/robots.txt',['User-agent: *','Disallow: /',''].join(String.fromCharCode(10)));fs.copyFileSync('favicon.png','.vercel-public/favicon.png');fs.copyFileSync('favicon.ico','.vercel-public/favicon.ico');fs.copyFileSync('favicon.png','.vercel-public/apple-touch-icon.png');\"",
     "start:prod": "node dist/server/index.js",
     "test": "node --test test/*.test.ts"
   },
