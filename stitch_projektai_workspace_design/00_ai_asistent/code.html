@@ -1019,8 +1019,10 @@ INPRO.ready.then(function () {
   }
 
   // ---------- Pošiljanje ukaza ----------
-  const autoGrow = () => { const t = $("prompt"); t.style.height = "auto"; t.style.height = Math.min(160, t.scrollHeight) + "px"; };
+  const autoGrow = () => { const t = $("prompt"); t.style.height = "auto"; t.style.height = Math.min(260, Math.max(44, t.scrollHeight)) + "px"; };
   $("prompt").addEventListener("input", autoGrow);
+  window.addEventListener("resize", autoGrow);
+  autoGrow();
   $("composer").addEventListener("submit", (e) => { e.preventDefault(); send($("prompt").value); });
   $("prompt").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send($("prompt").value); } });
 

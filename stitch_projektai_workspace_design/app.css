@@ -623,12 +623,19 @@ body[data-page="asistent"] .topbar .search { flex: 0 1 164px; width: 164px; }
 .preset-chip:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-soft); color: var(--accent-ink); }
 .upl { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .composer {
-  display: flex; gap: 6px; align-items: flex-end; background: var(--surface); border: 1px solid var(--border);
-  border-radius: 20px; padding: 7px 9px; box-shadow: 0 8px 26px -10px rgba(17, 24, 39, .12);
+  display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 10px 12px 9px; box-shadow: 0 8px 26px -10px rgba(17, 24, 39, .12);
   transition: border-color .15s, box-shadow .15s;
 }
 .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), 0 8px 26px -10px rgba(17, 24, 39, .12); }
-.composer textarea { flex: 1; min-width: 140px; resize: none; min-height: 38px; max-height: 160px; padding: 8px 6px; border: 0; background: transparent; color: var(--text); font: inherit; outline: none; }
+.composer textarea {
+  flex: 1 0 100%; width: 100%; order: -1; min-width: 0; resize: none;
+  min-height: 44px; max-height: 260px; padding: 4px 6px 6px; border: 0;
+  background: transparent; color: var(--text); font: inherit; line-height: 1.5;
+  outline: none; overflow-y: hidden; scrollbar-width: none;
+}
+.composer textarea::-webkit-scrollbar { display: none; }
+.composer .depth-toggle { margin-left: auto; }
 .add-files-btn {
   height: 38px; padding: 0 12px; border-radius: 12px; flex-shrink: 0;
   background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; font-size: 12.5px;
