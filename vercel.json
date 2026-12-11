@@ -1,9 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "node -e \"require('node:fs').mkdirSync('.vercel-public',{recursive:true})\"",
+  "outputDirectory": ".vercel-public",
   "functions": {
     "api/index.ts": {
       "maxDuration": 60,
-      "includeFiles": "{index.html,favicon.svg,stitch_projektai_workspace_design/**,dokumenti/**,e-posta/**,podrobnosti-projekta/**,pregled-dela/**,projektna-dokumentacija/**,zdruzevanje-dokumentov/**}"
+      "includeFiles": "{index.html,favicon.svg,node_modules/dejavu-fonts-ttf/ttf/DejaVuSans*.ttf,stitch_projektai_workspace_design/**,dokumenti/**,e-posta/**,podrobnosti-projekta/**,pregled-dela/**,projektna-dokumentacija/**,zdruzevanje-dokumentov/**}"
     }
   },
   "rewrites": [

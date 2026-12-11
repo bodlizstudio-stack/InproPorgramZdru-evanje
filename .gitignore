@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .vercel/
+.vercel-public/
 .env
 .env.*
 !.env.example
