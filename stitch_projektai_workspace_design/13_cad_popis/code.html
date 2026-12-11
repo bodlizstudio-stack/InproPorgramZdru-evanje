@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CAD Popis del · INPRO GROUP | Projektna dokumentacija</title>
+  <script>try{var t=localStorage.getItem("inpro-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block" rel="stylesheet">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../app.css">
+  <style>
+    .cad-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .cad-drop {
+      border: 1.5px dashed var(--border-strong); border-radius: 14px; padding: 24px 20px;
+      background: var(--bg); display: flex; flex-direction: column; align-items: center; text-align: center;
+      gap: 8px; cursor: pointer; transition: border-color .15s, background-color .15s;
+    }
+    .cad-drop:hover, .cad-drop.drag { border-color: var(--accent); background: var(--accent-soft); }
+    .cad-drop > .ms { font-size: 34px; color: var(--accent-ink); }
+    .cad-meta { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .cad-file-row {
+      display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex-wrap: wrap;
+      border: 1px solid var(--border); border-radius: 12px; background: var(--bg);
+    }
+    .cad-file-row .cad-fmain { flex: 1; min-width: 140px; }
+    .cad-file-row .cad-fname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cad-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .cad-chip {
+      font-size: 12px; padding: 4px 10px; border-radius: 99px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+    }
+    .cad-chip.accent { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); font-weight: 600; }
+    .cad-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .cad-bar .input { flex: 1; min-width: 240px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
+    .cad-ch-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 16px; background: var(--accent-soft); color: var(--accent-ink);
+      border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-weight: 650;
+    }
+    .cad-table td, .cad-table th { padding: 10px 12px; }
+    .cad-in { width: 100%; min-width: 190px; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; }
+    .cad-in:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .cad-in.missing { border-color: var(--warn); background: var(--warn-bg); }
+    .cad-in.seq { width: 72px; min-width: 58px; text-align: center; font-family: "JetBrains Mono", monospace; font-size: 12.5px; }
+    .cad-in.unit { width: 76px; min-width: 66px; text-align: center; }
+    .cad-in.qty { width: 96px; min-width: 82px; text-align: right; font-variant-numeric: tabular-nums; }
+    .cad-in.note { min-width: 150px; font-size: 12.5px; }
+    .cad-sel { height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12.5px; max-width: 210px; }
+    .cad-sup-row { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .cad-notice-head { display: flex; align-items: center; gap: 8px; }
+    .cad-notice-head .spacer { flex: 1; }
+    .new-xlsx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .new-xlsx-opt {
+      text-align: left; padding: 14px; border-radius: 12px; border: 1.5px solid var(--border);
+      background: var(--bg); color: var(--text); cursor: pointer; display: flex; flex-direction: column; gap: 5px;
+      transition: border-color .15s, background-color .15s;
+    }
+    .new-xlsx-opt:hover { border-color: var(--border-strong); background: var(--surface-2); }
+    .new-xlsx-opt.active { border-color: var(--accent); background: var(--accent-soft); }
+    .new-xlsx-opt .opt-top { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 13.5px; }
+    .new-xlsx-opt .opt-top .ms { color: var(--accent-ink); }
+    .cad-fname-bar {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 12px 18px; border-bottom: 1px solid var(--border); background: var(--surface-2);
+    }
+    .cad-fname-bar label { font-size: 12.5px; font-weight: 650; color: var(--muted); white-space: nowrap; }
+    .cad-fname-bar .input { flex: 1; min-width: 220px; max-width: 380px; height: 36px; border-radius: 9px; padding: 0 12px; font-family: "JetBrains Mono", monospace; font-size: 13px; }
+    .cad-ch-actions { display: flex; align-items: center; gap: 8px; }
+    .spin { animation: cadspin 1s linear infinite; }
+    @keyframes cadspin { to { transform: rotate(360deg); } }
+    @media (max-width: 900px) { .cad-grid, .new-xlsx-grid { grid-template-columns: 1fr; } .cad-in { min-width: 150px; } }
+  </style>
+</head>
+<body data-page="cad">
+<div class="shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-col">
+    <header class="topbar" id="topbar"></header>
+    <main class="page" id="page">
+      <div class="page-head">
+        <div>
+          <h1>Dokumenti &amp; CAD → Excel predloga</h1>
+          <p>Naložite poljubne vhodne datoteke (<code>.dxf</code>, <code>.pdf</code>, slike, <code>.docx</code>, <code>.xlsx</code>, <code>.eml</code>) in Excel predlogo (<code>.xlsx</code>). AI asistent izlušči podatke in jih razvrsti pod obstoječa poglavja ter stolpce ob popolni ohranitvi formul in varoval.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span class="demo-chip" id="cad-ai-badge"></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="cad-reset"><span class="ms xs" aria-hidden="true">refresh</span>Začni znova</button>
+        </div>
+      </div>
+
+      <!-- Nalaganje CAD načrta in Excel predloge -->
+      <div id="cad-upload-notice" hidden></div>
+      <section class="cad-grid">
+        <article class="card">
+          <div class="card-head" style="flex-wrap:wrap;gap:8px">
+            <h2><span class="ms sm" aria-hidden="true">folder_open</span>1. Vhodni dokumenti in načrti</h2>
+            <span class="muted small" id="cad-status-tag">Ni naloženo</span>
+            <span style="flex:1"></span>
+            <button type="button" class="btn btn-ghost btn-sm danger-txt" id="btn-del-sel-sources" hidden><span class="ms xs" aria-hidden="true">delete</span>Izbriši izbrane</button>
+          </div>
+          <div class="card-body">
+            <div class="cad-drop" id="drop-cad" tabindex="0" role="button" aria-label="Naloži vhodne dokumente ali CAD načrte">
+              <span class="ms" aria-hidden="true">upload_file</span>
+              <b>Povlecite načrte ali dokumente sem (lahko več datotek)</b>
+              <span class="muted small">.dxf, .pdf, slike (.png, .jpg, .webp), .docx, .doc, .xlsx, .eml, .csv, .txt · do 25 MB</span>
+            </div>
+            <div class="cad-meta" id="cad-info"></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head" style="flex-wrap:wrap;gap:8px">
+            <h2><span class="ms sm" aria-hidden="true">table_view</span>2. Excel predloga (.xlsx) ali nova datoteka</h2>
+            <div class="seg" role="tablist" aria-label="Način Excel datoteke">
+              <button type="button" data-excel-mode="template" aria-pressed="true">Obstoječa predloga (.xlsx)</button>
+              <button type="button" data-excel-mode="new" aria-pressed="false">Nova Excel datoteka</button>
+            </div>
+            <span class="muted small" id="xlsx-status-tag">Ni naloženo</span>
+          </div>
+          <div class="card-body">
+            <div id="panel-template">
+              <div class="cad-drop" id="drop-xlsx" tabindex="0" role="button" aria-label="Naloži Excel predlogo (.xlsx)">
+                <span class="ms" aria-hidden="true">grid_on</span>
+                <b>Povlecite obstoječo .xlsx predlogo za popis del</b>
+                <span class="muted small">Program samodejno prepozna poglavja, stolpce in 100 % ohrani formule</span>
+              </div>
+              <div class="cad-meta" id="xlsx-info"></div>
+            </div>
+            <div id="panel-new-excel" hidden>
+              <div class="new-xlsx-grid" role="radiogroup" aria-label="Vrsta nove Excel datoteke">
+                <button type="button" class="new-xlsx-opt" data-new-kind="general" aria-pressed="false">
+                  <span class="opt-top"><span class="ms sm" aria-hidden="true">table_rows</span>Splošna preglednica dokumentov</span>
+                  <span class="muted small">Čista preglednica podatkov in postavk z zamrznjeno glavo, samodejnim filtrom in seštevki SUM.</span>
+                </button>
+                <button type="button" class="new-xlsx-opt active" data-new-kind="boq" aria-pressed="true">
+                  <span class="opt-top"><span class="ms sm" aria-hidden="true">format_list_numbered</span>Popis del po poglavjih</span>
+                  <span class="muted small">Strukturiran gradbeni popis po poglavjih z vmesnimi seštevki in skupno rekapitulacijo SUM.</span>
+                </button>
+              </div>
+              <div class="cad-chips" style="margin-top:10px">
+                <span class="cad-chip accent">Zamrznjena glava in filter</span>
+                <span class="cad-chip">Pravilni zapisi števil in formul SUM</span>
+                <span class="cad-chip">Cene prazne za ročni vnos</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Zagon AI analize -->
+      <section class="card">
+        <div class="card-body">
+          <div class="cad-bar">
+            <label class="sr-only" for="cad-notes">Dodatna navodila za analizo</label>
+            <input class="input" id="cad-notes" type="text" maxlength="1000" placeholder="Opcijska opomba (npr. 'Upoštevaj samo pritličje', 'Stavbno pohištvo meri v kos') …">
+            <button type="button" class="btn" id="btn-analyze" disabled>
+              <span class="ms sm" aria-hidden="true">preview</span>Samo predogled razvrstitve
+            </button>
+            <button type="button" class="btn btn-primary" id="btn-direct-xlsx" disabled>
+              <span class="ms sm" aria-hidden="true">auto_awesome</span>Analiziraj in prenesi Excel (.xlsx)
+            </button>
+          </div>
+          <div class="live" id="cad-live" hidden style="margin-top:10px">
+            <div class="live-line spin" id="cad-live-line"><span class="ms xs spin" aria-hidden="true">progress_activity</span><span id="cad-live-text">Pregledujem priložene datoteke …</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Opozorila in povzetek rezultatov -->
+      <section id="cad-results" hidden style="display:flex;flex-direction:column;gap:16px">
+        <div class="stats" id="cad-stats"></div>
+        <div id="cad-warnings"></div>
+
+        <article class="card">
+          <div class="card-head" style="flex-wrap:wrap">
+            <h2><span class="ms sm" aria-hidden="true">checklist</span>Predogled in urejanje razvrščenih postavk</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-ghost btn-sm danger-txt" id="btn-del-sel-rows" disabled><span class="ms xs" aria-hidden="true">delete</span>Izbriši izbrane vrstice</button>
+              <button type="button" class="btn" id="btn-add-row"><span class="ms sm" aria-hidden="true">add</span>Dodaj vrstico</button>
+              <button type="button" class="btn" id="btn-rerun-ai"><span class="ms sm" aria-hidden="true">refresh</span>Ponovi AI</button>
+              <button type="button" class="btn" id="btn-export-zip" title="Prenesi Excel (.xlsx) in PDF povzetek v enem paketu ZIP"><span class="ms sm" aria-hidden="true">folder_zip</span>Prenesi ZIP</button>
+              <button type="button" class="btn" id="btn-export-pdf"><span class="ms sm" aria-hidden="true">picture_as_pdf</span>Izvozi PDF (.pdf)</button>
+              <button type="button" class="btn btn-primary" id="btn-export-xlsx"><span class="ms sm" aria-hidden="true">download</span>Prenesi Excel (.xlsx)</button>
+            </div>
+          </div>
+          <div class="cad-fname-bar" id="cad-filename-bar">
+            <label for="export-filename">Ime Excel datoteke</label>
+            <input class="input" id="export-filename" type="text" maxlength="140" placeholder="Pregled_dokumentov_2026-12-10.xlsx" autocomplete="off">
+            <span class="muted small" id="export-fname-hint">Končnica .xlsx se ohrani samodejno (uporabi se tudi za paket ZIP).</span>
+          </div>
+          <div id="cad-summary-bar" style="padding:12px 18px;border-bottom:1px solid var(--border);background:var(--bg)" class="small"></div>
+          <div class="table-wrap" id="cad-chapters-table"></div>
+        </article>
+
+        <article class="card" id="cad-unmatched-card" hidden>
+          <div class="card-head">
+            <h2><span class="ms sm" aria-hidden="true">help_outline</span>Nerazvrščeni elementi (za ročni pregled)</h2>
+            <span class="badge warn" id="unmatched-badge"></span>
+          </div>
+          <div class="table-wrap" id="cad-unmatched-table"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+</div>
+
+<input type="file" id="in-cad" multiple accept=".dxf,.pdf,.png,.jpg,.jpeg,.webp,.docx,.doc,application/msword,.xlsx,.eml,.csv,.txt,application/pdf,image/*" hidden>
+<input type="file" id="in-xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+
+<script src="../data.js"></script>
+<script src="../price.js"></script>
+<script src="../app.js"></script>
+<script>
+INPRO.ready.then(function () {
+  const { esc, icon, toast, modal, download, fmtSize, confirmDelete } = INPRO;
+  const $ = (id) => document.getElementById(id);
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+
+  let jobId = localStorage.getItem("inpro-cad-job-id");
+  if (!/^[0-9a-f-]{36}$/.test(jobId || "")) {
+    jobId = uuid();
+    localStorage.setItem("inpro-cad-job-id", jobId);
+  }
+  const api = (p) => `/api/cad/j/${jobId}${p || ""}`;
+
+  let job = null;
+  let draft = { povzetek: "", opozorila: [], postavke: [], nerazvrsceno: [] };
+  let busyAnalyze = false;
+  let cadTimer = null;
+  const selSources = new Set();
+  const selRows = new Set();
+  function startCadLive(label) {
+    const t0 = Date.now();
+    const box = $("cad-live"), txt = $("cad-live-text");
+    if (!box || !txt) return;
+    box.hidden = false;
+    const upd = () => { txt.textContent = `${label} · ${Math.floor((Date.now() - t0) / 1000)} s`; };
+    upd();
+    clearInterval(cadTimer);
+    cadTimer = setInterval(upd, 250);
+  }
+  function stopCadLive() {
+    clearInterval(cadTimer); cadTimer = null;
+    const box = $("cad-live");
+    if (box) box.hidden = true;
+  }
+
+  async function errOf(r) {
+    try { const j = await r.json(); if (j && j.error) return j.error; } catch { /* */ }
+    return r.status === 413 ? "Datoteka je prevelika (največ 25 MB)." : "Zahteve ni bilo mogoče izvesti.";
+  }
+
+  async function refresh() {
+    try {
+      const r = await fetch(api(), { cache: "no-store" });
+      if (!r.ok) throw new Error(await errOf(r));
+      job = await r.json();
+      syncDraftFromJob();
+      render();
+    } catch (e) {
+      toast("Strežnik ni dosegljiv: " + e.message, "error");
+    }
+  }
+
+  function suggestedFileName() {
+    if (job && job.outputFileName) return job.outputFileName;
+    const mode = (job && job.excelMode) || "template";
+    const kind = (job && job.newExcelKind) || "boq";
+    if (mode === "template" && job && job.excel) {
+      return job.excel.name.replace(/\.xlsx$/i, "") + "_izpolnjeno.xlsx";
+    }
+    const d = new Date().toISOString().slice(0, 10);
+    return (kind === "boq" ? "Popis_del_" : "Pregled_dokumentov_") + d + ".xlsx";
+  }
+
+  function cleanXlsxName(raw) {
+    const cleaned = String(raw || "")
+      .replace(/[\\/:*?"<>|\x00-\x1f]/g, "_")
+      .replace(/\.xlsx$/i, "")
+      .replace(/\.pdf$/i, "")
+      .replace(/\.zip$/i, "")
+      .trim();
+    return (cleaned || suggestedFileName().replace(/\.xlsx$/i, "")) + ".xlsx";
+  }
+
+  let draftSaveTimer = null;
+  async function saveDraftNow() {
+    clearTimeout(draftSaveTimer);
+    if (!job || !job.analysis) return;
+    const fnameInput = $("export-filename");
+    const fileName = fnameInput && fnameInput.value.trim() ? cleanXlsxName(fnameInput.value) : null;
+    try {
+      const r = await fetch(api("/draft"), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: draft.postavke,
+          unmatched: draft.nerazvrsceno,
+          warnings: draft.opozorila,
+          excelMode: job.excelMode,
+          newExcelKind: job.newExcelKind,
+          fileName,
+        }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        job = j.job;
+      }
+    } catch { /* lokalni osnutek ostane */ }
+  }
+  function scheduleDraftSave() {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(saveDraftNow, 450);
+  }
+
+  function syncDraftFromJob() {
+    if (job && job.analysis) {
+      draft = JSON.parse(JSON.stringify({
+        povzetek: job.analysis.povzetek || "",
+        opozorila: job.analysis.opozorila || [],
+        postavke: job.analysis.postavke || [],
+        nerazvrsceno: job.analysis.nerazvrsceno || [],
+      }));
+    } else {
+      draft = { povzetek: "", opozorila: [], postavke: [], nerazvrsceno: [] };
+    }
+    const fnameInput = $("export-filename");
+    if (fnameInput && document.activeElement !== fnameInput) {
+      fnameInput.value = suggestedFileName();
+    }
+  }
+
+  function render() {
+    if (!job) return;
+    const g = job.ai && job.ai.mode === "gemini";
+    const fast = INPRO.tier() !== "free";
+    $("cad-ai-badge").innerHTML = g
+      ? `${icon("auto_awesome", "xs")}<span>AI Asistent · ${fast ? "hitri način" : "varčni način"}</span>`
+      : `${icon("science", "xs")}<span>Osnovni način (brez AI)</span>`;
+
+    // 1. Vhodne datoteke (CAD + dokumenti + slike)
+    const sources = job.sources || [];
+    for (const id of [...selSources]) if (!sources.some((s) => s.id === id)) selSources.delete(id);
+    const cad = job.cad;
+    const sup = job.supplement;
+    const totalSources = sources.length + (cad ? 1 : 0) + (sup ? 1 : 0);
+    $("cad-status-tag").textContent = totalSources ? `${totalSources} datotek` : "Ni naloženo";
+    const delSelSrcBtn = $("btn-del-sel-sources");
+    if (delSelSrcBtn) {
+      delSelSrcBtn.hidden = sources.length < 1;
+      delSelSrcBtn.disabled = !selSources.size;
+      delSelSrcBtn.innerHTML = icon("delete", "xs") + "Izbriši izbrane" + (selSources.size ? ` (${selSources.size})` : "");
+    }
+
+    const srcCards = [];
+    const srcIcon = (s) => s.category === "cad" ? "architecture" : s.category === "image" ? "image" : s.ext === "pdf" ? "picture_as_pdf" : (s.ext === "docx" || s.ext === "doc") ? "article" : s.ext === "xlsx" ? "table_chart" : s.ext === "eml" ? "mail" : "description";
+    const statusBadge = (s) => s.status === "Prebrano"
+      ? `<span class="badge ok">Prebrano</span>`
+      : s.status === "Sken / OCR"
+        ? `<span class="badge accent">Sken / slika</span>`
+        : `<span class="badge neutral">Samo priloga</span>`;
+
+    for (const s of sources) {
+      const chips = s.category === "cad" ? `
+        <div class="cad-chips">
+          <span class="cad-chip accent">${s.layerCount || 0} slojev</span>
+          <span class="cad-chip">${s.blockCount || 0} vrst blokov</span>
+          <span class="cad-chip">${s.textCount || 0} besedil</span>
+          <span class="cad-chip">${s.dimensionCount || 0} kot</span>
+          <span class="cad-chip">${esc((s.units && s.units.name) || "")}</span>
+        </div>` : "";
+      srcCards.push(`
+        <div class="cad-file-row">
+          <input type="checkbox" class="doc-row-check" data-sel-src="${esc(s.id)}" ${selSources.has(s.id) ? "checked" : ""} aria-label="Izberi ${esc(s.name)}">
+          ${icon(srcIcon(s), "sm")}
+          <div class="cad-fmain">
+            <div class="cad-fname" title="${esc(s.name)}">${esc(s.name)}</div>
+            <div class="muted small">${fmtSize(s.size)} · ${(s.ext || "").toUpperCase()}${s.textLength ? ` · ${s.textLength} znakov` : ""}</div>
+          </div>
+          ${statusBadge(s)}
+          ${s.status !== "Sken / OCR" ? `<button type="button" class="btn btn-ghost btn-sm btn-icon" data-pv-source="${esc(s.id)}" title="Predogled izvlečka" aria-label="Predogled ${esc(s.name)}">${icon("visibility", "xs")}</button>` : ""}
+          <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-del-source="${esc(s.id)}" title="Izbriši dokument" aria-label="Izbriši ${esc(s.name)}">${icon("delete", "xs")}</button>
+        </div>${chips}`);
+    }
+    if (cad) {
+      srcCards.push(`
+        <div class="cad-file-row">
+          ${icon("architecture", "sm")}
+          <div class="cad-fmain"><div class="cad-fname">${esc(cad.name)}</div><div class="muted small">${fmtSize(cad.size)} · ${cad.format.toUpperCase()}</div></div>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-del-role="cad" title="Izbriši dokument" aria-label="Izbriši ${esc(cad.name)}">${icon("delete", "xs")}</button>
+        </div>`);
+    }
+    if (sup) {
+      srcCards.push(`
+        <div class="cad-file-row">
+          ${icon("attach_file", "sm")}
+          <div class="cad-fmain"><div class="cad-fname">${esc(sup.name)}</div><div class="muted small">${fmtSize(sup.size)}</div></div>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-del-role="supplement" title="Izbriši dokument" aria-label="Izbriši ${esc(sup.name)}">${icon("delete", "xs")}</button>
+        </div>`);
+    }
+    $("cad-info").innerHTML = srcCards.join("");
+
+    // 2. Excel način in predloga
+    const excelMode = job.excelMode === "new" ? "new" : "template";
+    const newKind = job.newExcelKind === "general" ? "general" : "boq";
+    document.querySelectorAll("[data-excel-mode]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.excelMode === excelMode));
+    });
+    document.querySelectorAll("[data-new-kind]").forEach((b) => {
+      const on = b.dataset.newKind === newKind;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    $("panel-template").hidden = excelMode !== "template";
+    $("panel-new-excel").hidden = excelMode !== "new";
+
+    const ex = job.excel;
+    const effectiveChapters = job.effectiveChapters || (ex ? ex.structure.chapters : []);
+    $("xlsx-status-tag").textContent = excelMode === "new"
+      ? (newKind === "general" ? "Nova preglednica" : "Nov popis del")
+      : (ex ? `${ex.structure.chapters.length} poglavij` : "Ni naloženo");
+
+    if (!ex) {
+      $("xlsx-info").innerHTML = "";
+    } else {
+      const s = ex.structure;
+      const extraCols = s.columns.extraCols || [];
+      $("xlsx-info").innerHTML = `
+        <div class="cad-file-row">
+          ${icon("table_view", "sm")}
+          <div class="cad-fmain">
+            <div class="cad-fname" title="${esc(ex.name)}">${esc(ex.name)}</div>
+            <div class="muted small">${fmtSize(ex.size)} · List: <b>${esc(s.sheetName)}</b> · ${s.formulaCellCount} formul</div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-del-role="excel" title="Izbriši predlogo" aria-label="Izbriši predlogo ${esc(ex.name)}">${icon("delete", "xs")}</button>
+        </div>
+        <div class="cad-chips">
+          <span class="cad-chip accent">${s.chapters.length} poglavij</span>
+          <span class="cad-chip">${s.columns.formulaCols.length} stolpcev s formulami</span>
+          ${extraCols.length ? `<span class="cad-chip">Dodatni stolpci: ${esc(extraCols.map((c) => c.header).join(", "))}</span>` : ""}
+          ${s.grandTotalLabel ? `<span class="cad-chip">${esc(s.grandTotalLabel)}</span>` : ""}
+        </div>
+        <div class="cad-chips">${s.chapters.map((c) => `<span class="cad-chip">${esc(c.code ? c.code + " · " : "")}${esc(c.title)}</span>`).join("")}</div>
+        ${s.warnings.length ? `<div class="wbox warn"><ul>${s.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}`;
+    }
+
+    const hasUsableSource = sources.length > 0 || !!cad || !!sup;
+    const hasExcelTarget = excelMode === "new" || !!ex;
+    const canAnalyze = !busyAnalyze && hasExcelTarget && hasUsableSource;
+    $("btn-analyze").disabled = !canAnalyze;
+    $("btn-direct-xlsx").disabled = !canAnalyze;
+    $("btn-rerun-ai").disabled = !canAnalyze;
+
+    // 3. Rezultati
+    const hasAnalysis = !!job.analysis;
+    $("cad-results").hidden = !hasAnalysis;
+    if (!hasAnalysis) return;
+
+    const fnameInput = $("export-filename");
+    if (fnameInput && !fnameInput.value.trim()) fnameInput.value = suggestedFileName();
+
+    const chapters = effectiveChapters;
+    const activeChapters = new Set(draft.postavke.map((p) => p.poglavje)).size;
+    const missingQty = draft.postavke.filter((p) => p.kolicina == null).length;
+
+    $("cad-stats").innerHTML = `
+      <div class="card stat"><div class="stat-top"><span>Poglavja s postavkami</span><span class="stat-icon">${icon("folder_copy", "sm")}</span></div><div class="stat-value">${activeChapters}</div><div class="stat-hint">od ${chapters.length} poglavij</div></div>
+      <div class="card stat"><div class="stat-top"><span>Razvrščene postavke</span><span class="stat-icon">${icon("list_alt", "sm")}</span></div><div class="stat-value">${draft.postavke.length}</div><div class="stat-hint">pripravljeno za Excel</div></div>
+      <div class="card stat"><div class="stat-top"><span>Manjkajoče količine</span><span class="stat-icon">${icon("edit_note", "sm")}</span></div><div class="stat-value">${missingQty}</div><div class="stat-hint">označeno za ročni vnos</div></div>
+      <div class="card stat"><div class="stat-top"><span>Nerazvrščeno</span><span class="stat-icon">${icon("help_outline", "sm")}</span></div><div class="stat-value">${draft.nerazvrsceno.length}</div><div class="stat-hint">za ročni pregled</div></div>`;
+
+    const cleanWarns = [...new Set((draft.opozorila || []).map((w) => String(w || "").trim()).filter(Boolean))];
+    if (cleanWarns.length) {
+      const head = cleanWarns.slice(0, 3), rest = cleanWarns.slice(3);
+      const more = rest.length ? `<details class="wbox-more"><summary>Prikaži še ${rest.length} podrobnosti</summary><ul>${rest.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>` : "";
+      const hasDwg = cleanWarns.some((w) => /\.dwg\b/i.test(w));
+      const hint = hasDwg
+        ? "Naslednji korak: načrt v CAD programu shranite kot .dxf ali .pdf in ga naložite znova."
+        : missingQty > 0
+          ? "Naslednji korak: dopolnite manjkajoče količine v tabeli spodaj in nato prenesite izpolnjen Excel."
+          : "Naslednji korak: preglejte razvrščene postavke in po potrditvi prenesite izpolnjen Excel.";
+      $("cad-warnings").innerHTML = `<div class="wbox notice-card warn"><div class="wbox-title">${icon("warning", "sm")}Nekaj podatkov zahteva vaš pregled</div><ul>${head.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>${more}<div class="notice-next">${icon("arrow_forward", "xs")}<span>${esc(hint)}</span></div></div>`;
+    } else {
+      $("cad-warnings").innerHTML = "";
+    }
+
+    $("cad-summary-bar").innerHTML = `<b>Povzetek:</b> ${esc(draft.povzetek || "—")} · <span class="muted">${excelMode === "new" ? "Nova Excel datoteka s zamrznjeno glavo, filtrom in SUM formulami." : "Cene ostanejo prazne (cenovno varovalo), formule v predlogi pa so 100 % ohranjene."}</span>`;
+
+    // Tabela po poglavjih (vsi podatki neposredno urejivi)
+    const chapterOrder = [...new Set([...chapters.map((c) => c.title), ...draft.postavke.map((p) => p.poglavje)])].filter(Boolean);
+    const chSelectOpts = (curCh) => {
+      const list = [...new Set([...chapterOrder, curCh].filter(Boolean))];
+      return list.map((t) => `<option value="${esc(t)}"${t === curCh ? " selected" : ""}>${esc(t)}</option>`).join("")
+        + (excelMode === "new" ? `<option value="__new__">+ Novo poglavje …</option>` : "");
+    };
+
+    for (const i of [...selRows]) if (i >= draft.postavke.length) selRows.delete(i);
+    const delRowsBtn = $("btn-del-sel-rows");
+    if (delRowsBtn) {
+      delRowsBtn.disabled = !selRows.size;
+      delRowsBtn.innerHTML = icon("delete", "xs") + "Izbriši izbrane vrstice" + (selRows.size ? ` (${selRows.size})` : "");
+    }
+    let html = "";
+    for (const chTitle of chapterOrder) {
+      const rows = draft.postavke.map((item, idx) => ({ item, idx })).filter((x) => x.item.poglavje === chTitle);
+      if (!rows.length) continue;
+      const chInfo = chapters.find((c) => c.title === chTitle);
+      html += `<div class="cad-ch-head"><span>${esc(chInfo && chInfo.code ? chInfo.code + " · " : "")}${esc(chTitle)}</span><div class="cad-ch-actions"><span class="small">${rows.length} postavk</span><button type="button" class="btn btn-sm" data-add-ch="${esc(chTitle)}">${icon("add", "xs")}Vrstica</button></div></div>`;
+      html += `<table class="table cad-table"><thead><tr><th style="width:36px"></th><th style="width:76px">Zap. št.</th><th style="width:190px">Poglavje / kat.</th><th>Opis postavke / dokumenta</th><th style="width:82px">EM</th><th style="width:104px" class="num">Količina</th><th style="width:220px">Opomba / Vir</th><th style="width:48px"></th></tr></thead><tbody>`;
+      rows.forEach(({ item, idx }, localIdx) => {
+        const qtyStr = item.kolicina == null ? "" : String(item.kolicina).replace(".", ",");
+        const defaultSeq = chInfo && chInfo.code ? `${chInfo.code}.${chInfo.existingItemCount + localIdx + 1}` : String(localIdx + 1);
+        const seqVal = item.zap != null ? item.zap : defaultSeq;
+        const extraInfo = (item.polja || []).map((p) => `${p.stolpec}: ${p.vrednost}`).join(" · ");
+        html += `<tr>
+          <td><input type="checkbox" class="doc-row-check" data-sel-row="${idx}" ${selRows.has(idx) ? "checked" : ""} aria-label="Izberi vrstico ${esc(seqVal)}"></td>
+          <td><input class="cad-in seq" data-idx="${idx}" data-f="zap" value="${esc(seqVal)}" aria-label="Zaporedna številka"></td>
+          <td><select class="cad-sel" data-idx="${idx}" data-f="poglavje" aria-label="Poglavje">${chSelectOpts(item.poglavje)}</select></td>
+          <td><input class="cad-in" data-idx="${idx}" data-f="opis" value="${esc(item.opis)}" placeholder="Opis postavke ali podatka" aria-label="Opis postavke"></td>
+          <td><input class="cad-in unit" data-idx="${idx}" data-f="enota" value="${esc(item.enota)}" aria-label="Enota mere"></td>
+          <td class="num"><input class="cad-in qty ${item.kolicina == null ? "missing" : ""}" data-idx="${idx}" data-f="kolicina" value="${esc(qtyStr)}" placeholder="manjka" aria-label="Količina"></td>
+          <td>
+            <input class="cad-in note" data-idx="${idx}" data-f="opomba" value="${esc(item.opomba || "")}" placeholder="${esc(item.vir ? "Vir: " + item.vir : "Opomba …")}" aria-label="Opomba">
+            ${item.vir || extraInfo ? `<div class="small muted" style="margin-top:2px;font-size:11px">${esc([item.vir, extraInfo].filter(Boolean).join(" · "))}</div>` : ""}
+          </td>
+          <td><button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-rm-item="${idx}" title="Izbriši vrstico" aria-label="Izbriši postavko">${icon("delete", "xs")}</button></td>
+        </tr>`;
+      });
+      html += `</tbody></table>`;
+    }
+    if (!html) {
+      html = `<div class="empty small" style="padding:24px">${icon("info")}<p>V tabeli še ni postavk. Kliknite <b>Dodaj vrstico</b> zgoraj ali preverite seznam nerazvrščenih elementov spodaj.</p></div>`;
+    }
+    $("cad-chapters-table").innerHTML = html;
+
+    // Nerazvrščeno
+    $("cad-unmatched-card").hidden = !draft.nerazvrsceno.length;
+    $("unmatched-badge").textContent = String(draft.nerazvrsceno.length);
+    if (draft.nerazvrsceno.length) {
+      const chOpts = chapterOrder.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+      $("cad-unmatched-table").innerHTML = `<table class="table cad-table"><thead><tr><th>Opis elementa</th><th style="width:74px">EM</th><th style="width:100px" class="num">Količina</th><th>Vir / Opomba</th><th style="width:260px">Premakni v poglavje</th><th style="width:44px"></th></tr></thead><tbody>` +
+        draft.nerazvrsceno.map((u, idx) => {
+          const qtyStr = u.kolicina == null ? "—" : String(u.kolicina).replace(".", ",");
+          const note = [u.opomba, u.vir].filter(Boolean).join(" · ");
+          return `<tr>
+            <td><b>${esc(u.opis)}</b></td>
+            <td class="mono small">${esc(u.enota)}</td>
+            <td class="num mono small">${esc(qtyStr)}</td>
+            <td class="small muted">${esc(note || "—")}</td>
+            <td><div style="display:flex;gap:6px;align-items:center">
+              <select class="cad-sel" data-mv-sel="${idx}" aria-label="Ciljno poglavje">${chOpts}</select>
+              <button type="button" class="btn btn-sm" data-mv-btn="${idx}">Dodaj</button>
+            </div></td>
+            <td><button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-rm-unm="${idx}" title="Izbriši element" aria-label="Izbriši nerazvrščen element">${icon("delete", "xs")}</button></td>
+          </tr>`;
+        }).join("") + `</tbody></table>`;
+    }
+  }
+
+  function renderUploadNotice(issues, addedCount) {
+    const box = $("cad-upload-notice");
+    if (!box) return;
+    if (!issues.length) { box.hidden = true; box.innerHTML = ""; return; }
+    const hasDwg = issues.some((w) => /\.dwg\b/i.test(w));
+    const hint = hasDwg
+      ? "Naslednji korak: načrt v CAD programu shranite kot .dxf ali .pdf in ga naložite znova."
+      : "Naslednji korak: preverite obliko ali velikost navedenih datotek (največ 25 MB) in jih naložite znova.";
+    const head = issues.slice(0, 3), rest = issues.slice(3);
+    const more = rest.length ? `<details class="wbox-more"><summary>Prikaži še ${rest.length} podrobnosti</summary><ul>${rest.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>` : "";
+    const title = addedCount > 0 ? `Naloženih datotek: ${addedCount} · Nekaterih datotek ni bilo mogoče dodati` : "Datotek ni bilo mogoče dodati";
+    box.hidden = false;
+    box.innerHTML = `<div class="wbox notice-card warn"><div class="wbox-title cad-notice-head">${icon("warning", "sm")}<span>${esc(title)}</span><span class="spacer"></span><button type="button" class="btn btn-ghost btn-sm btn-icon" id="cad-notice-close" aria-label="Zapri obvestilo">${icon("close", "xs")}</button></div><ul>${head.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>${more}<div class="notice-next">${icon("arrow_forward", "xs")}<span>${esc(hint)}</span></div></div>`;
+  }
+
+  async function uploadBatch(role, fileList) {
+    if (!fileList.length) return;
+    let added = 0;
+    const issues = [];
+    for (const file of fileList) {
+      if (/\.dwg$/i.test(file.name)) {
+        issues.push(`${file.name}: Format .dwg ni podprt – shranite načrt kot .dxf ali .pdf.`);
+        continue;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        issues.push(`${file.name}: Datoteka presega omejitev 25 MB.`);
+        continue;
+      }
+      if (!file.size) {
+        issues.push(`${file.name}: Datoteka je prazna.`);
+        continue;
+      }
+      try {
+        const r = await fetch(api("/upload"), {
+          method: "POST",
+          headers: { "X-File-Role": role, "X-File-Name": encodeURIComponent(file.name) },
+          body: file,
+        });
+        if (!r.ok) throw new Error(await errOf(r));
+        job = await r.json();
+        added++;
+      } catch (e) {
+        issues.push(`${file.name}: ${e.message}`);
+      }
+    }
+    syncDraftFromJob();
+    render();
+    renderUploadNotice(issues, added);
+    if (added && !issues.length) toast(added === 1 ? `Naloženo: ${fileList[0].name}` : `Naloženih datotek: ${added}.`);
+    else if (added && issues.length) toast(`Naloženih: ${added} · preskočenih: ${issues.length}.`, "warning");
+    else if (issues.length) toast("Datoteke ni bilo mogoče dodati – preverite obvestilo.", "warning");
+  }
+
+  function wireDropZone(zoneId, inputId, role, multi) {
+    const zone = $(zoneId);
+    const input = $(inputId);
+    zone.addEventListener("click", () => input.click());
+    zone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
+    zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("drag"); });
+    zone.addEventListener("dragleave", () => zone.classList.remove("drag"));
+    zone.addEventListener("drop", async (e) => {
+      e.preventDefault(); zone.classList.remove("drag");
+      const filesList = [...(e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files : [])];
+      await uploadBatch(role, multi ? filesList : filesList.slice(0, 1));
+    });
+    input.addEventListener("change", async () => {
+      const filesList = [...(input.files || [])];
+      input.value = "";
+      await uploadBatch(role, multi ? filesList : filesList.slice(0, 1));
+    });
+  }
+
+  wireDropZone("drop-cad", "in-cad", "source", true);
+  wireDropZone("drop-xlsx", "in-xlsx", "excel", false);
+
+  // Povleci-in-spusti kjerkoli v osrednjem delovnem prostoru
+  let pageDragDepth = 0;
+  const hasDraggedFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  const cadOverlay = document.createElement("div");
+  cadOverlay.className = "drop-overlay"; cadOverlay.hidden = true;
+  cadOverlay.innerHTML = `<div><span class="ms" aria-hidden="true">upload_file</span><b>Spustite dokumente, načrte (.dxf) ali Excel predlogo (.xlsx)</b><span class="small">Excel (.xlsx) se nastavi kot predloga, ostale datoteke pa med vhodne dokumente.</span></div>`;
+  document.body.appendChild(cadOverlay);
+  const setCadDrag = (on) => { cadOverlay.hidden = !on; };
+  document.addEventListener("dragenter", (e) => { if (!hasDraggedFiles(e)) return; e.preventDefault(); pageDragDepth++; setCadDrag(true); });
+  document.addEventListener("dragover", (e) => { if (hasDraggedFiles(e)) e.preventDefault(); });
+  document.addEventListener("dragleave", () => { if (--pageDragDepth <= 0) { pageDragDepth = 0; setCadDrag(false); } });
+  window.addEventListener("blur", () => { pageDragDepth = 0; setCadDrag(false); });
+  document.addEventListener("drop", async (e) => {
+    e.preventDefault(); pageDragDepth = 0; setCadDrag(false);
+    if (e.target.closest("#drop-cad") || e.target.closest("#drop-xlsx")) return;
+    const filesList = [...(e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files : [])];
+    if (!filesList.length) return;
+    const xlsxFiles = filesList.filter((f) => /\.xlsx$/i.test(f.name));
+    const otherFiles = filesList.filter((f) => !/\.xlsx$/i.test(f.name));
+    if (xlsxFiles.length) await uploadBatch("excel", [xlsxFiles[0]]);
+    if (otherFiles.length) await uploadBatch("source", otherFiles);
+  });
+
+  async function updateConfig(patch) {
+    const r = await fetch(api("/config"), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (r.ok) {
+      job = await r.json();
+      if ($("export-filename") && !("outputFileName" in patch)) {
+        $("export-filename").value = suggestedFileName();
+      }
+      render();
+    }
+  }
+
+  function addRow(targetChapter) {
+    if (!job || !job.analysis) return;
+    const chapters = job.effectiveChapters || [];
+    const ch = targetChapter || (draft.postavke[0] && draft.postavke[0].poglavje) || (chapters[0] && chapters[0].title) || "Ostalo";
+    const newItem = {
+      zap: "",
+      poglavje: ch,
+      opis: "",
+      enota: "kos",
+      kolicina: null,
+      vir: "Ročni vnos",
+      opomba: null,
+    };
+    draft.postavke.push(newItem);
+    const newIdx = draft.postavke.length - 1;
+    render();
+    saveDraftNow();
+    const inp = $("cad-chapters-table").querySelector(`input[data-idx="${newIdx}"][data-f="opis"]`);
+    if (inp) inp.focus();
+  }
+
+  function removeCadSources(ids) {
+    const list = (ids || []).filter(Boolean);
+    if (!list.length) return;
+    const sources = (job && job.sources) || [];
+    const names = list.map((id) => (sources.find((s) => s.id === id) || {}).name || "dokument");
+    const single = list.length === 1;
+    confirmDelete({
+      title: single ? "Izbriši dokument" : "Izbriši izbrane dokumente",
+      body: single
+        ? `<p>Dokument »<b>${esc(names[0])}</b>« bo trajno odstranjen iz tega opravila.</p>`
+        : `<p>Izbranih dokumentov (<b>${list.length}</b>) bo trajno odstranjenih iz tega opravila.</p>`,
+      okLabel: single ? "Izbriši" : `Izbriši (${list.length})`,
+      onConfirm: async () => {
+        for (const id of list) {
+          const r = await fetch(api("/source/" + encodeURIComponent(id)), { method: "DELETE" });
+          if (!r.ok && r.status !== 404) throw new Error(await errOf(r));
+          if (r.ok) job = await r.json();
+          selSources.delete(id);
+        }
+        syncDraftFromJob();
+        render();
+        toast(single ? `Dokument »${names[0]}« je izbrisan.` : `Izbrisanih dokumentov: ${list.length}.`, "delete");
+      },
+    });
+  }
+
+  document.addEventListener("change", (e) => {
+    if (e.target.dataset && e.target.dataset.selSrc != null) {
+      const id = e.target.dataset.selSrc;
+      e.target.checked ? selSources.add(id) : selSources.delete(id);
+      render(); return;
+    }
+    if (e.target.dataset && e.target.dataset.selRow != null) {
+      const idx = Number(e.target.dataset.selRow);
+      e.target.checked ? selRows.add(idx) : selRows.delete(idx);
+      const delRowsBtn = $("btn-del-sel-rows");
+      if (delRowsBtn) {
+        delRowsBtn.disabled = !selRows.size;
+        delRowsBtn.innerHTML = icon("delete", "xs") + "Izbriši izbrane vrstice" + (selRows.size ? ` (${selRows.size})` : "");
+      }
+    }
+  });
+
+  document.addEventListener("click", async (e) => {
+    const modeBtn = e.target.closest("[data-excel-mode]");
+    if (modeBtn) { await updateConfig({ excelMode: modeBtn.dataset.excelMode, outputFileName: null }); return; }
+    const kindBtn = e.target.closest("[data-new-kind]");
+    if (kindBtn) { await updateConfig({ excelMode: "new", newExcelKind: kindBtn.dataset.newKind, outputFileName: null }); return; }
+    if (e.target.closest("#btn-add-row")) { addRow(null); return; }
+    const addChBtn = e.target.closest("[data-add-ch]");
+    if (addChBtn) { addRow(addChBtn.dataset.addCh); return; }
+    if (e.target.closest("#cad-notice-close")) { renderUploadNotice([], 0); return; }
+    if (e.target.closest("#btn-del-sel-sources")) { removeCadSources([...selSources]); return; }
+    if (e.target.closest("#btn-del-sel-rows")) {
+      if (!selRows.size) return;
+      const count = selRows.size;
+      confirmDelete({
+        title: "Izbriši izbrane vrstice",
+        body: `<p>Iz tabele bo odstranjenih <b>${count}</b> izbranih vrstic.</p>`,
+        okLabel: `Izbriši (${count})`,
+        onConfirm: async () => {
+          draft.postavke = draft.postavke.filter((_, idx) => !selRows.has(idx));
+          selRows.clear();
+          render();
+          await saveDraftNow();
+          toast(`Izbrisanih vrstic: ${count}.`, "delete");
+        },
+      });
+      return;
+    }
+    const pvSource = e.target.closest("[data-pv-source]");
+    if (pvSource) {
+      const srcId = pvSource.dataset.pvSource;
+      const r = await fetch(api("/source/" + encodeURIComponent(srcId) + "/text"));
+      if (!r.ok) return toast("Predogled ni na voljo.", "error");
+      const j = await r.json();
+      const dlg = modal({
+        title: j.name || "Predogled izvlečka",
+        wide: true,
+        body: `<pre class="pv-text">${esc(j.text || "(brez izvlečka besedila)")}</pre>`,
+        actions: `<button type="button" class="btn btn-ghost danger-txt" id="cad-pv-del" style="margin-right:auto">${icon("delete", "sm")}Izbriši dokument</button>
+          <button class="btn btn-primary" data-close>Zapri</button>`,
+      });
+      dlg.el.querySelector("#cad-pv-del").addEventListener("click", () => { dlg.close(); removeCadSources([srcId]); });
+      return;
+    }
+    const delSource = e.target.closest("[data-del-source]");
+    if (delSource) { removeCadSources([delSource.dataset.delSource]); return; }
+    const delBtn = e.target.closest("[data-del-role]");
+    if (delBtn) {
+      const role = delBtn.dataset.delRole;
+      const fileLabel = role === "excel" ? (job && job.excel && job.excel.name) : role === "cad" ? (job && job.cad && job.cad.name) : (job && job.supplement && job.supplement.name);
+      confirmDelete({
+        title: "Izbriši dokument",
+        body: `<p>Dokument »<b>${esc(fileLabel || "izbrana datoteka")}</b>« bo odstranjen iz tega opravila.</p>`,
+        onConfirm: async () => {
+          const r = await fetch(api("/file/" + role), { method: "DELETE" });
+          if (!r.ok && r.status !== 404) throw new Error(await errOf(r));
+          if (r.ok) job = await r.json();
+          syncDraftFromJob(); render();
+          toast("Dokument je izbrisan.", "delete");
+        },
+      });
+      return;
+    }
+    const rmItem = e.target.closest("[data-rm-item]");
+    if (rmItem) {
+      const idx = Number(rmItem.dataset.rmItem);
+      const item = draft.postavke[idx];
+      confirmDelete({
+        title: "Izbriši vrstico",
+        body: `<p>Vrstica »<b>${esc((item && item.opis) || "brez opisa")}</b>« bo odstranjena iz tabele.</p>`,
+        onConfirm: async () => {
+          draft.postavke.splice(idx, 1);
+          selRows.clear();
+          render();
+          await saveDraftNow();
+          toast("Vrstica je izbrisana.", "delete");
+        },
+      });
+      return;
+    }
+    const rmUnm = e.target.closest("[data-rm-unm]");
+    if (rmUnm) {
+      const idx = Number(rmUnm.dataset.rmUnm);
+      const item = draft.nerazvrsceno[idx];
+      confirmDelete({
+        title: "Izbriši element",
+        body: `<p>Nerazvrščen element »<b>${esc((item && item.opis) || "element")}</b>« bo odstranjen.</p>`,
+        onConfirm: async () => {
+          draft.nerazvrsceno.splice(idx, 1);
+          render();
+          await saveDraftNow();
+          toast("Element je izbrisan.", "delete");
+        },
+      });
+      return;
+    }
+    const mvBtn = e.target.closest("[data-mv-btn]");
+    if (mvBtn) {
+      const idx = Number(mvBtn.dataset.mvBtn);
+      const sel = document.querySelector(`[data-mv-sel="${idx}"]`);
+      const targetChapter = sel ? sel.value : "";
+      if (!targetChapter) return;
+      const item = draft.nerazvrsceno.splice(idx, 1)[0];
+      draft.postavke.push({
+        zap: "",
+        poglavje: targetChapter,
+        opis: item.opis,
+        enota: item.enota,
+        kolicina: item.kolicina,
+        vir: item.vir || "",
+        opomba: item.kolicina == null ? (item.opomba || "Količina za ročni vnos") : null,
+      });
+      render();
+      saveDraftNow();
+      toast(`Premaknjeno v poglavje »${targetChapter}«.`);
+    }
+  });
+
+  $("export-filename").addEventListener("blur", () => {
+    const inp = $("export-filename");
+    if (!inp) return;
+    inp.value = cleanXlsxName(inp.value);
+    updateConfig({ outputFileName: inp.value });
+  });
+
+  $("cad-chapters-table").addEventListener("input", (e) => {
+    const t = e.target;
+    if (!t.dataset || t.dataset.idx == null) return;
+    const it = draft.postavke[Number(t.dataset.idx)];
+    if (!it) return;
+    if (t.dataset.f === "zap") it.zap = t.value;
+    else if (t.dataset.f === "opis") it.opis = t.value;
+    else if (t.dataset.f === "enota") it.enota = t.value;
+    else if (t.dataset.f === "opomba") it.opomba = t.value.trim() || null;
+    else if (t.dataset.f === "kolicina") {
+      const n = INPRO_PRICE.parsePrice(t.value);
+      it.kolicina = (n == null || Number.isNaN(n) || n <= 0) ? null : n;
+      t.classList.toggle("missing", it.kolicina == null);
+    }
+    scheduleDraftSave();
+  });
+
+  $("cad-chapters-table").addEventListener("change", (e) => {
+    const t = e.target;
+    if (!t.dataset || t.dataset.idx == null || t.dataset.f !== "poglavje") return;
+    const it = draft.postavke[Number(t.dataset.idx)];
+    if (!it) return;
+    let nextCh = t.value;
+    if (nextCh === "__new__") {
+      const entered = (prompt("Ime novega poglavja / kategorije:") || "").trim();
+      if (!entered) { t.value = it.poglavje; return; }
+      nextCh = entered;
+    }
+    it.poglavje = nextCh;
+    render();
+    saveDraftNow();
+    toast(`Vrstica premaknjena v »${nextCh}«.`);
+  });
+
+  $("btn-analyze").addEventListener("click", () => runPreviewAnalysis(false));
+  $("btn-rerun-ai").addEventListener("click", () => runPreviewAnalysis(true));
+
+  async function runPreviewAnalysis(force) {
+    if (busyAnalyze) return;
+    busyAnalyze = true;
+    const wasHidden = $("cad-results").hidden;
+    const btn = force ? $("btn-rerun-ai") : $("btn-analyze");
+    const oldHtml = btn.innerHTML;
+    $("btn-direct-xlsx").disabled = true;
+    $("btn-rerun-ai").disabled = true;
+    $("btn-analyze").disabled = true;
+    btn.innerHTML = `<span class="ms sm spin" aria-hidden="true">progress_activity</span>Pregledujem priložene datoteke …`;
+    startCadLive("Temeljito berem priložene datoteke in pripravljam razvrstitev …");
+    try {
+      const r = await fetch(api("/analyze"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tier: INPRO.tier(),
+          notes: $("cad-notes").value,
+          force: !!force,
+          excelMode: job ? job.excelMode : "template",
+          newExcelKind: job ? job.newExcelKind : "boq",
+        }),
+      });
+      if (!r.ok) throw new Error(await errOf(r));
+      const j = await r.json();
+      job = j.job;
+      syncDraftFromJob();
+      toast(j.cached
+        ? `Prikazan je obstoječi pregled istih datotek (${draft.postavke.length} postavk, brez ponovnega AI klica).`
+        : `Razvrščeno ${draft.postavke.length} postavk.`, "auto_awesome");
+      if (wasHidden) requestAnimationFrame(() => {
+        const resEl = $("cad-results");
+        if (resEl && !resEl.hidden) resEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    } catch (e) {
+      toast(e.message, "error");
+    } finally {
+      busyAnalyze = false;
+      stopCadLive();
+      btn.innerHTML = oldHtml;
+      render();
+    }
+  }
+
+  $("btn-direct-xlsx").addEventListener("click", async () => {
+    if (busyAnalyze) return;
+    busyAnalyze = true;
+    const wasHidden = $("cad-results").hidden;
+    const btn = $("btn-direct-xlsx");
+    const oldHtml = btn.innerHTML;
+    $("btn-analyze").disabled = true;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="ms sm spin" aria-hidden="true">progress_activity</span>Pripravljam Excel …`;
+    startCadLive("Temeljito berem priložene datoteke in pripravljam Excel …");
+    try {
+      const customName = $("export-filename") && $("export-filename").value.trim() ? cleanXlsxName($("export-filename").value) : undefined;
+      const r = await fetch(api("/run-xlsx"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tier: INPRO.tier(),
+          notes: $("cad-notes").value,
+          fileName: customName,
+          excelMode: job ? job.excelMode : "template",
+          newExcelKind: job ? job.newExcelKind : "boq",
+        }),
+      });
+      if (!r.ok) throw new Error(await errOf(r));
+      const cd = r.headers.get("Content-Disposition") || "";
+      const m = cd.match(/filename\*=UTF-8''([^;]+)/);
+      const fname = m ? decodeURIComponent(m[1]) : (customName || "popis_del_izpolnjeno.xlsx");
+      download(await r.blob(), fname);
+      await refresh();
+      toast(`Excel datoteka »${fname}« je pripravljena in prenesena.`, "download");
+      if (wasHidden) requestAnimationFrame(() => {
+        const resEl = $("cad-results");
+        if (resEl && !resEl.hidden) resEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    } catch (e) {
+      toast(e.message, "error");
+    } finally {
+      busyAnalyze = false;
+      stopCadLive();
+      btn.innerHTML = oldHtml;
+      render();
+    }
+  });
+
+  async function doExport(kind) {
+    const btn = $(kind === "xlsx" ? "btn-export-xlsx" : kind === "zip" ? "btn-export-zip" : "btn-export-pdf");
+    const oldHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="ms xs spin" aria-hidden="true">progress_activity</span>Pripravljam …`;
+    clearTimeout(draftSaveTimer);
+    try {
+      const fnameEl = $("export-filename");
+      const fileName = fnameEl ? cleanXlsxName(fnameEl.value) : suggestedFileName();
+      if (fnameEl) fnameEl.value = fileName;
+      const r = await fetch(api("/export/" + kind), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: draft.postavke,
+          unmatched: draft.nerazvrsceno,
+          warnings: draft.opozorila,
+          fileName,
+          excelMode: job ? job.excelMode : "template",
+          newExcelKind: job ? job.newExcelKind : "boq",
+        }),
+      });
+      if (!r.ok) throw new Error(await errOf(r));
+      const cd = r.headers.get("Content-Disposition") || "";
+      const m = cd.match(/filename\*=UTF-8''([^;]+)/);
+      const fname = m ? decodeURIComponent(m[1]) : fileName.replace(/\.xlsx$/i, "." + kind);
+      download(await r.blob(), fname);
+      toast(
+        kind === "xlsx"
+          ? `Excel datoteka »${fname}« je pripravljena in prenesena.`
+          : kind === "zip"
+            ? `Paket ZIP »${fname}« (Excel + PDF) je pripravljen in prenesen.`
+            : `PDF pregled »${fname}« je pripravljen in prenesen.`,
+        "download",
+      );
+    } catch (e) {
+      toast("Izvoz ni uspel: " + e.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = oldHtml;
+    }
+  }
+
+  $("btn-export-xlsx").addEventListener("click", () => doExport("xlsx"));
+  $("btn-export-pdf").addEventListener("click", () => doExport("pdf"));
+  $("btn-export-zip").addEventListener("click", () => doExport("zip"));
+
+  $("cad-reset").addEventListener("click", async () => {
+    const hasData = !!(job && ((job.sources && job.sources.length) || job.cad || job.supplement || job.excel || job.analysis));
+    const performReset = async () => {
+      await fetch(api(), { method: "DELETE" }).catch(() => {});
+      jobId = uuid();
+      localStorage.setItem("inpro-cad-job-id", jobId);
+      selSources.clear();
+      selRows.clear();
+      $("cad-notes").value = "";
+      await refresh();
+      toast("Novo opravilo pripravljeno.");
+    };
+    if (!hasData) return performReset();
+    confirmDelete({
+      title: "Izbriši opravilo in začni znova",
+      body: `<p>Vsi trenutno naloženi dokumenti, predloga in rezultati tega opravila bodo izbrisani.</p>`,
+      okLabel: "Izbriši",
+      onConfirm: performReset,
+    });
+  });
+
+  window.addEventListener("inpro-tier", render);
+  refresh();
+});
+</script>
+</body>
+</html>

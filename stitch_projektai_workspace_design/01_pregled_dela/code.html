@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>INPRO GROUP | Projektna dokumentacija</title>
+  <script>try{var t=localStorage.getItem("inpro-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block" rel="stylesheet">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../app.css">
+</head>
+<body data-page="pregled">
+<div class="shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-col">
+    <header class="topbar" id="topbar"></header>
+    <main class="page" id="page"></main>
+  </div>
+</div>
+<script src="../data.js"></script>
+<script src="../app.js"></script>
+<script>
+INPRO.ready.then(function () {
+  const { state, esc, icon, page, PAGES, badge, completeness, counts, project, fieldsOf, toast, modal, confirmDelete, deleteDocuments, deleteProject, isArchived, archiveProject, unarchiveProject } = INPRO;
+  const selDocs = new Set();
+  let prjFilter = "active";
+
+  function render() {
+    const c = counts();
+    const activeProjects = state.projects.filter((p) => !isArchived(p));
+    const archivedProjects = state.projects.filter((p) => isArchived(p));
+    const activeIds = new Set(activeProjects.map((p) => p.id));
+    const visibleProjects = prjFilter === "archived" ? archivedProjects : activeProjects;
+    const activeDocs = state.documents.filter((d) => !d.project || activeIds.has(d.project));
+    for (const id of [...selDocs]) if (!activeDocs.some((d) => d.id === id)) selDocs.delete(id);
+
+    // Podatki projektov, ki jih je treba dopolniti (Manjka) ali preveriti (Preveri – npr. prebrano iz dokumenta z AI)
+    const open = activeProjects
+      .map((p) => { const f = fieldsOf(p.id); return { p, miss: f.filter((x) => x.status === "Manjka"), check: f.filter((x) => x.status === "Preveri") }; })
+      .filter((x) => x.miss.length + x.check.length)
+      .sort((a, b) => (b.miss.length + b.check.length) - (a.miss.length + a.check.length));
+    const nMiss = open.reduce((s, x) => s + x.miss.length, 0), nCheck = open.reduce((s, x) => s + x.check.length, 0);
+    const dataHint = nMiss + nCheck ? [nMiss ? `${nMiss} manjka` : "", nCheck ? `${nCheck} za preverjanje` : ""].filter(Boolean).join(" · ") : "v aktivnih projektih";
+
+    // Ponudbe v pripravi: z vsemi cenami so pripravljene za pregled / pošiljanje
+    const drafts = state.offers.filter((o) => o.status === "V pripravi" && (!o.project || activeIds.has(o.project)));
+    const priced = (o) => o.items.length > 0 && o.items.every((i) => i.price != null);
+    const nReady = drafts.filter(priced).length, nNoPrice = drafts.length - nReady;
+    const offerHint = !drafts.length ? "ni odprtih ponudb" : !nNoPrice ? "pripravljeno za pregled / pošiljanje"
+      : !nReady ? "čakajo na cene" : `${nNoPrice} čaka na cene · ${nReady} pripravljenih`;
+
+    const stats = [
+      ["Nova sporočila", c.unread, "mail", page(PAGES.eposta), "neprebrana v nabiralniku"],
+      ["Dokumenti za pregled", c.review, "fact_check", page(PAGES.dokumenti, "status=pregled"), "čakajo na potrditev"],
+      ["Podatki za preverjanje", nMiss + nCheck, "rule", page(PAGES.projekt, "id=" + (open[0] ? open[0].p.id : "") + "&tab=podatki"), dataHint],
+      ["Ponudbe v pripravi", c.offers, "request_quote", page(PAGES.dokumentacija, "type=Ponudba"), offerHint],
+    ];
+
+    // Opozorila (največ 4), izračunana iz podatkov aktivnih projektov
+    const alerts = [];
+    const inquiry = state.emails.find((m) => !m.read && !m.project && !state.linked[m.id]);
+    if (inquiry) alerts.push(["accent", "mark_email_unread", "Novo povpraševanje: " + inquiry.from, inquiry.subject,
+      "Odpri sporočilo", page(PAGES.eposta, "id=" + inquiry.id)]);
+    // Neskladje v podatkih projekta (npr. različni parcelni številki v dveh dokumentih)
+    const clashProject = activeProjects.find((p) => fieldsOf(p.id).some((f) => f.status === "Neskladje"));
+    const clashDoc = activeDocs.find((d) => d.status === "Neskladje");
+    if (clashProject) {
+      const f = fieldsOf(clashProject.id).filter((x) => x.status === "Neskladje");
+      alerts.push(["danger", "report", "Neskladje v podatkih: " + clashProject.name,
+        f.map((x) => `${x.label}: ${x.value} ali ${x.conflict || "?"}`).join(" · "), "Preveri", page(PAGES.projekt, "id=" + clashProject.id + "&tab=podatki")]);
+    } else if (clashDoc) {
+      alerts.push(["danger", "report", "Neskladje v dokumentu " + clashDoc.name, clashDoc.note || "",
+        "Preveri", page(PAGES.projekt, "id=" + clashDoc.project + "&tab=podatki")]);
+    }
+    const failed = activeDocs.find((d) => d.status === "Napaka");
+    if (failed && alerts.length < 4) alerts.push(["danger", "error", "Analiza ni uspela: " + failed.name, failed.note || "",
+      "Odpri", page(PAGES.dokumenti, "q=" + encodeURIComponent(failed.name))]);
+    for (const x of open) {
+      const sub = [x.miss.length ? "Manjka: " + x.miss.map((f) => f.label).join(", ") : "", x.check.length ? "Preveri: " + x.check.map((f) => f.label).join(", ") : ""].filter(Boolean).join(" · ");
+      alerts.push(["warn", x.miss.length ? "do_not_disturb_on" : "fact_check",
+        (x.miss.length ? "Dopolnite in preverite podatke: " : "Preverite podatke: ") + x.p.name, sub,
+        x.miss.length ? "Dopolni" : "Preveri", page(PAGES.projekt, "id=" + x.p.id + "&tab=podatki")]);
+    }
+    const offer = drafts.find((o) => !priced(o));
+    if (offer) { const p = project(offer.project); alerts.push(["ok", "request_quote", "Ponudba " + offer.id + " čaka na cene",
+      p ? p.name : "", "Vnesi cene", page(PAGES.dokumentacija, "project=" + offer.project + "&type=Ponudba")]); }
+    const readyOffer = drafts.find(priced);
+    if (readyOffer) { const p = project(readyOffer.project); alerts.push(["ok", "send", "Ponudba " + readyOffer.id + " je pripravljena za pregled / pošiljanje",
+      p ? p.name : "", "Odpri", page(PAGES.dokumentacija, "project=" + readyOffer.project + "&type=Ponudba")]); }
+
+    alerts.splice(4); // največ 4 opozorila
+    const plural = (n) => n === 1 ? "opravilo" : n === 2 ? "opravili" : n < 5 ? "opravila" : "opravil";
+    const hour = new Date().getHours();
+    const hello = hour < 10 ? "Dobro jutro" : hour < 18 ? "Dober dan" : "Dober večer";
+    const date = new Date().toLocaleDateString("sl-SI", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const allDocsChecked = activeDocs.length > 0 && activeDocs.every((d) => selDocs.has(d.id));
+
+    document.getElementById("page").innerHTML = `
+      <div class="page-head">
+        <div><h1>${hello}</h1>
+        <p>${esc(date.charAt(0).toUpperCase() + date.slice(1))} · ${alerts.length ? "Odprta " + plural(alerts.length) + ": " + alerts.length : "Vse je urejeno."}</p></div>
+      </div>
+
+      <section class="stats" aria-label="Števci">
+        ${stats.map(([label, n, ic, href, hint]) => `
+          <a class="card stat" href="${href}">
+            <span class="stat-top">${label}<span class="stat-icon">${icon(ic, "sm")}</span></span>
+            <span class="stat-value">${n}</span>
+            <span class="stat-hint">${hint}${icon("arrow_forward", "xs")}</span>
+          </a>`).join("")}
+      </section>
+
+      <section class="card" aria-labelledby="att-h">
+        <div class="card-head"><h2 id="att-h">${icon("priority_high", "sm")}Zahteva pozornost</h2>
+          <span class="muted small">${alerts.length} ${plural(alerts.length)}</span></div>
+        ${alerts.length ? `<ul class="rows">${alerts.map(([tone, ic, title, sub, action, href]) => `
+          <li><span class="row-icon ${tone}">${icon(ic, "sm")}</span>
+            <div class="row-main"><div class="row-title">${esc(title)}</div><div class="row-sub">${esc(sub)}</div></div>
+            <a class="btn btn-sm" href="${href}">${esc(action)}${icon("chevron_right", "xs")}</a></li>`).join("")}</ul>`
+          : `<div class="empty">${icon("task_alt")}<h3>Ni odprtih opravil</h3><p>Vse je pregledano.</p></div>`}
+      </section>
+
+      <section class="card" aria-labelledby="prj-h">
+        <div class="card-head" style="flex-wrap:wrap;gap:10px">
+          <h2 id="prj-h">Projekti</h2>
+          <div class="seg" role="tablist" aria-label="Filter projektov">
+            <button type="button" data-prj-filter="active" aria-pressed="${prjFilter === "active"}">Aktivni (${activeProjects.length})</button>
+            <button type="button" data-prj-filter="archived" aria-pressed="${prjFilter === "archived"}">Arhivirano (${archivedProjects.length})</button>
+          </div>
+          <span style="flex:1"></span>
+          <span class="muted small">${visibleProjects.length} ${prjFilter === "archived" ? "arhiviranih" : "aktivnih"}</span>
+        </div>
+        ${visibleProjects.length ? `<div class="table-wrap"><table class="table">
+          <thead><tr><th>Projekt</th><th>Naročnik</th><th>Vrsta</th><th>Popolnost</th><th>Status</th><th>Sprememba</th><th class="actions"><span class="sr-only">Dejanja</span></th></tr></thead>
+          <tbody>${visibleProjects.map((p) => { const pc = completeness(p.id); return `
+            <tr><td><a class="cell-title" href="${page(PAGES.projekt, "id=" + p.id)}">${esc(p.name)}</a><span class="mono muted">${esc(p.id)}</span></td>
+              <td>${esc(p.client)}</td><td>${esc(p.type)}</td>
+              <td><div class="progress"><div class="progress-bar"><span style="width:${pc}%"></span></div><span class="mono muted">${pc} %</span></div></td>
+              <td>${badge(p.status)}</td><td class="mono muted">${esc(p.updated)}</td>
+              <td class="actions"><a class="btn btn-sm" href="${page(PAGES.projekt, "id=" + p.id)}">Odpri</a>
+                ${prjFilter === "archived"
+                  ? `<button type="button" class="btn btn-sm" data-unarchive-project="${p.id}" title="Ponovno odpri iz arhiva">${icon("unarchive", "xs")}Ponovno odpri</button>`
+                  : `<button type="button" class="btn btn-ghost btn-sm btn-icon" data-archive-project="${p.id}" title="Arhiviraj projekt" aria-label="Arhiviraj projekt ${esc(p.name)}">${icon("archive", "sm")}</button>`}
+                <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-del-project="${p.id}" title="Izbriši projekt" aria-label="Izbriši projekt ${esc(p.name)}">${icon("delete", "sm")}</button></td></tr>`; }).join("")}
+          </tbody></table></div>`
+        : prjFilter === "archived"
+          ? `<div class="empty">${icon("archive")}<h3>Ni arhiviranih projektov</h3><p>Zaključene projekte lahko kadarkoli arhivirate iz seznama aktivnih projektov.</p></div>`
+          : `<div class="empty">${icon("folder_open")}<h3>Ni aktivnih projektov</h3><p>Ustvarite nov projekt z gumbom <b>Nov projekt</b> zgoraj desno ali preverite arhiv.</p></div>`}
+      </section>
+
+      <section class="card" aria-labelledby="docs-h">
+        <div class="card-head" style="flex-wrap:wrap;gap:8px">
+          <h2 id="docs-h">Shranjeni dokumenti</h2>
+          <span class="muted small">${activeDocs.length} dokumentov</span>
+          <span style="flex:1"></span>
+          <button type="button" class="btn btn-ghost btn-sm danger-txt" id="ov-del-sel" ${selDocs.size ? "" : "disabled"}>${icon("delete", "xs")}Izbriši izbrane${selDocs.size ? ` (${selDocs.size})` : ""}</button>
+          <a class="btn btn-sm" href="${page(PAGES.dokumenti)}">Vsi dokumenti</a>
+        </div>
+        ${activeDocs.length ? `<div class="table-wrap"><table class="table">
+          <thead><tr><th style="width:36px"><input type="checkbox" id="ov-sel-all" ${allDocsChecked ? "checked" : ""} aria-label="Izberi vse dokumente"></th>
+            <th>Dokument</th><th>Projekt</th><th>Status</th><th>Datum</th><th class="actions"><span class="sr-only">Dejanja</span></th></tr></thead>
+          <tbody>${activeDocs.map((d) => { const pr = project(d.project); return `
+            <tr>
+              <td><input type="checkbox" class="doc-row-check" data-ov-sel="${d.id}" ${selDocs.has(d.id) ? "checked" : ""} aria-label="Izberi ${esc(d.name)}"></td>
+              <td><div class="mono" style="font-weight:500">${esc(d.name)}</div><div class="muted small">${esc(d.kind)} · ${esc(d.size || "")}</div></td>
+              <td>${pr ? `<a class="link" href="${page(PAGES.projekt, "id=" + pr.id)}">${esc(pr.name)}</a>` : '<span class="muted">Brez projekta</span>'}</td>
+              <td>${badge(d.status)}</td>
+              <td class="mono muted">${esc(d.date)}</td>
+              <td class="actions">
+                <a class="btn btn-sm" href="${page(PAGES.dokumenti, "q=" + encodeURIComponent(d.name))}">Odpri</a>
+                <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-ov-del="${d.id}" title="Izbriši dokument" aria-label="Izbriši dokument ${esc(d.name)}">${icon("delete", "sm")}</button>
+              </td>
+            </tr>`; }).join("")}
+          </tbody></table></div>` : `<div class="empty">${icon("folder_off")}<h3>Ni shranjenih dokumentov</h3><p>Naložite dokumente v zavihku Dokumenti.</p></div>`}
+      </section>`;
+  }
+
+  function removeOverviewDocs(list) {
+    const items = (list || []).filter(Boolean);
+    if (!items.length) return;
+    const single = items.length === 1 ? items[0] : null;
+    confirmDelete({
+      title: single ? "Izbriši dokument" : "Izbriši izbrane dokumente",
+      body: single
+        ? `<p>Dokument »<b>${esc(single.name)}</b>« bo trajno izbrisan iz evidence in projekta${single.fileId ? " ter s strežnika" : ""}.</p>`
+        : `<p>Izbranih dokumentov (<b>${items.length}</b>) ne bo več v evidenci ali projektih.</p>`,
+      okLabel: single ? "Izbriši" : `Izbriši (${items.length})`,
+      onConfirm: async () => {
+        const res = await deleteDocuments(items.map((d) => d.id));
+        items.forEach((d) => selDocs.delete(d.id));
+        render();
+        toast(single ? "Dokument je izbrisan." : `Izbrisanih dokumentov: ${res.count}.`, "delete");
+      },
+    });
+  }
+
+  const pageEl = document.getElementById("page");
+  pageEl.addEventListener("click", async (e) => {
+    const pf = e.target.closest("[data-prj-filter]");
+    if (pf) { prjFilter = pf.dataset.prjFilter === "archived" ? "archived" : "active"; render(); return; }
+    const ap = e.target.closest("[data-archive-project]");
+    if (ap) {
+      const p = project(ap.dataset.archiveProject);
+      if (!p) return;
+      const dlg = modal({
+        title: "Arhiviraj projekt",
+        body: `<p>Projekt »<b>${esc(p.name)}</b>« bo premaknjen pod zavihek <b>Arhivirano</b>. Dokumenti in podatki ostanejo shranjeni in jih lahko kadarkoli znova odprete.</p>`,
+        actions: `<button type="button" class="btn" data-close>Prekliči</button><button type="button" class="btn btn-primary" id="arch-ok">${icon("archive", "sm")}Arhiviraj</button>`,
+      });
+      dlg.el.querySelector("#arch-ok").addEventListener("click", async (ev) => {
+        ev.currentTarget.disabled = true;
+        try {
+          await archiveProject(p.id);
+          dlg.close();
+          render();
+          toast(`Projekt »${p.name}« je arhiviran.`, "archive");
+        } catch (err) {
+          ev.currentTarget.disabled = false;
+          toast((err && err.message) || "Arhiviranje ni uspelo.", "error");
+        }
+      });
+      return;
+    }
+    const up = e.target.closest("[data-unarchive-project]");
+    if (up) {
+      const p = project(up.dataset.unarchiveProject);
+      if (!p) return;
+      try {
+        await unarchiveProject(p.id);
+        render();
+        toast(`Projekt »${p.name}« je znova aktiven.`, "unarchive");
+      } catch (err) {
+        toast((err && err.message) || "Ponovno odpiranje ni uspelo.", "error");
+      }
+      return;
+    }
+    const dp = e.target.closest("[data-del-project]");
+    if (dp) {
+      const p = project(dp.dataset.delProject);
+      if (!p) return;
+      const dc = state.documents.filter((d) => d.project === p.id).length;
+      const oc = state.offers.filter((o) => o.project === p.id).length;
+      confirmDelete({
+        title: "Izbriši projekt",
+        body: `<p>Projekt »<b>${esc(p.name)}</b>« bo trajno izbrisan${dc || oc ? ` skupaj z ${dc} dokumenti in ${oc} ponudbami` : ""}.</p>`,
+        okLabel: "Izbriši projekt",
+        onConfirm: async () => {
+          await deleteProject(p.id);
+          render();
+          toast(`Projekt »${p.name}« je izbrisan.`, "delete");
+        },
+      });
+      return;
+    }
+    const dd = e.target.closest("[data-ov-del]");
+    if (dd) {
+      const d = state.documents.find((x) => x.id === dd.dataset.ovDel);
+      if (d) removeOverviewDocs([d]);
+      return;
+    }
+    if (e.target.closest("#ov-del-sel")) {
+      removeOverviewDocs(state.documents.filter((d) => selDocs.has(d.id)));
+    }
+  });
+  pageEl.addEventListener("change", (e) => {
+    if (e.target.id === "ov-sel-all") {
+      const activeIds = new Set(state.projects.filter((p) => !isArchived(p)).map((p) => p.id));
+      state.documents.filter((d) => !d.project || activeIds.has(d.project)).forEach((d) => e.target.checked ? selDocs.add(d.id) : selDocs.delete(d.id));
+      render(); return;
+    }
+    if (e.target.dataset.ovSel != null) {
+      const id = e.target.dataset.ovSel;
+      e.target.checked ? selDocs.add(id) : selDocs.delete(id);
+      render();
+    }
+  });
+
+  render();
+});
+</script>
+</body>
+</html>

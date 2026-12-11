@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 60,
+      "includeFiles": "{index.html,favicon.svg,stitch_projektai_workspace_design/**,dokumenti/**,e-posta/**,podrobnosti-projekta/**,pregled-dela/**,projektna-dokumentacija/**,zdruzevanje-dokumentov/**}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ]
+}

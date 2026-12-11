@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Asistent · INPRO GROUP | Projektna dokumentacija</title>
+  <script>try{var t=localStorage.getItem("inpro-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block" rel="stylesheet">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../app.css">
+</head>
+<body data-page="asistent">
+<div class="shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-col">
+    <header class="topbar" id="topbar"></header>
+    <main class="cv" id="page">
+      <!-- Pogovor -->
+      <section class="cv-chat" id="cv-chat" aria-label="Pogovor z AI asistentom">
+        <div class="cv-head cv-pad">
+          <h1><span class="ms" aria-hidden="true">edit_square</span>AI Asistent</h1>
+          <button type="button" class="mode-chip" id="mode-chip"></button>
+          <span class="spacer"></span>
+          <a class="btn btn-sm" href="../13_cad_popis/code.html" title="Univerzalni pretok: poljubni dokumenti in CAD načrti → izpolnjen Excel (.xlsx)"><span class="ms xs" aria-hidden="true">architecture</span><span class="hb-txt">Dokumenti / CAD → Excel</span></a>
+          <button type="button" class="btn btn-sm" id="open-results" hidden></button>
+          <button type="button" class="btn btn-ghost btn-sm" id="new-chat" aria-label="Nov pogovor" title="Začni na čisto: počisti sporočila, datoteke in rezultate"><span class="ms xs" aria-hidden="true">add_comment</span><span class="hb-txt">Nov pogovor</span></button>
+          <button type="button" class="btn btn-ghost btn-sm danger-txt" id="clear-chat" aria-label="Izbriši pogovor" title="Izbriši vsa sporočila (datoteke in rezultati ostanejo)" hidden><span class="ms xs" aria-hidden="true">delete</span><span class="hb-txt">Izbriši pogovor</span></button>
+        </div>
+
+        <div class="cv-scroll cv-pad" id="chat" aria-live="polite"></div>
+        <button type="button" class="scroll-bottom-btn" id="scroll-bottom" hidden><span class="ms xs" aria-hidden="true">arrow_downward</span>Na najnovejše</button>
+
+        <div class="cv-bottom cv-pad">
+          <div class="upl" id="upl-status" hidden></div>
+          <div class="live" id="live" hidden>
+            <button type="button" class="live-line" id="live-line" aria-expanded="false"></button>
+            <div class="live-list" id="live-list" hidden></div>
+          </div>
+          <div class="files-bar composer-files" id="files-bar" hidden>
+            <div class="fb-top">
+              <span class="fb-count" id="ctx-count"></span>
+              <span class="spacer"></span>
+              <button type="button" class="btn btn-sm" id="edit-list"></button>
+              <button type="button" class="btn btn-ghost btn-sm danger-txt" id="fb-clear" title="Odstrani vse datoteke iz pogovora (izvirniki ostanejo)"><span class="ms xs" aria-hidden="true">delete_sweep</span>Počisti vse</button>
+            </div>
+            <div class="fb-chips" id="fb-chips"></div>
+          </div>
+          <div class="preset-row" id="preset-row" aria-label="Hitri predlogi ukazov">
+            <button type="button" class="preset-chip" data-preset="0"><span class="ms xs" aria-hidden="true">summarize</span>Preglej in povzemi</button>
+            <button type="button" class="preset-chip" data-preset="1"><span class="ms xs" aria-hidden="true">rule</span>Preveri neskladja</button>
+            <button type="button" class="preset-chip" data-preset="3"><span class="ms xs" aria-hidden="true">edit_document</span>Dopolni Word predlogo</button>
+            <button type="button" class="preset-chip" data-preset="excel"><span class="ms xs" aria-hidden="true">table_view</span>Izvozi povzetek v Excel</button>
+          </div>
+          <form class="composer" id="composer">
+            <button type="button" class="btn btn-sm add-files-btn" id="add-files-btn" data-pick="files" title="Dodaj datoteke (.pdf, .docx, .doc, .xlsx, .eml, .txt, .dxf, slike, .zip)"><span class="ms xs" aria-hidden="true">add</span><span>Dodaj datoteke</span></button>
+            <div class="pop-wrap">
+              <button type="button" class="plus-btn" id="add-btn" aria-haspopup="true" aria-expanded="false" title="Več možnosti nalaganja (mapa, Dokumenti, predloga)" aria-label="Več možnosti nalaganja"><span class="ms sm" aria-hidden="true">attach_file</span></button>
+              <div class="pop up" id="add-pop" hidden>
+                <button type="button" data-pick="files"><span class="ms xs" aria-hidden="true">note_add</span><span><b>Dodaj datoteke</b><br><span class="muted small">PDF, Word (.docx, .doc), Excel, slike, TXT, EML, ZIP, DXF …</span></span></button>
+                <button type="button" data-pick="folder"><span class="ms xs" aria-hidden="true">create_new_folder</span><span><b>Dodaj celotno mapo</b><br><span class="muted small">Z vsemi podmapami</span></span></button>
+                <button type="button" id="pick-existing"><span class="ms xs" aria-hidden="true">folder_shared</span><span><b>Izberi iz obstoječih dokumentov</b><br><span class="muted small">Že naloženo v zavihku Dokumenti</span></span></button>
+                <button type="button" id="pick-template"><span class="ms xs" aria-hidden="true">bookmarks</span><span><b>Izberi shranjeno predlogo (mušter)</b><br><span class="muted small">Word predloga iz zavihka Predloge</span></span></button>
+              </div>
+            </div>
+            <div class="pop-wrap">
+              <button type="button" class="btn quick-btn" id="quick-btn" aria-haspopup="true" aria-expanded="false" title="Hitri ukazi"><span class="ms sm" aria-hidden="true">bolt</span><span class="qb-label">Hitri ukazi</span></button>
+              <div class="pop up" id="quick-pop" hidden></div>
+            </div>
+            <label class="sr-only" for="prompt">Ukaz za AI asistenta</label>
+            <textarea id="prompt" rows="1" placeholder="Napišite, kaj želite narediti z datotekami …"></textarea>
+            <button type="button" class="depth-toggle thorough" id="depth-toggle" aria-pressed="true"></button>
+            <button class="btn btn-primary send-btn" id="send" type="submit" aria-label="Pošlji"><span class="ms sm" aria-hidden="true">send</span></button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Rezultati (Canvas) -->
+      <aside class="cv-panel" id="panel" aria-label="Rezultati">
+        <div class="cv-panel-in">
+          <div class="cv-panel-head">
+            <h2><span class="ms sm" aria-hidden="true">inventory_2</span><span id="panel-title">Rezultati</span></h2>
+            <span class="spacer"></span>
+            <button type="button" class="btn btn-ghost btn-sm" id="zip-all"><span class="ms xs" aria-hidden="true">folder_zip</span>Prenesi vse (ZIP)</button>
+            <button type="button" class="btn btn-ghost btn-sm danger-txt" id="clear-results" title="Odstrani vse rezultate te seje"><span class="ms xs" aria-hidden="true">delete_sweep</span>Počisti rezultate</button>
+            <button type="button" class="icon-btn" id="panel-full" title="Čez cel zaslon" aria-label="Čez cel zaslon"><span class="ms sm" aria-hidden="true">open_in_full</span></button>
+            <button type="button" class="icon-btn" id="panel-close" title="Zapri panel" aria-label="Zapri panel"><span class="ms sm" aria-hidden="true">close</span></button>
+          </div>
+          <div class="cv-panel-body" id="results"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+</div>
+
+<!-- Predal z vsemi datotekami (drevo) -->
+<div class="fdrawer-bg" id="drawer" hidden>
+  <aside class="fdrawer" role="dialog" aria-modal="true" aria-label="Datoteke v kontekstu">
+    <div class="fd-head"><h2><span class="ms sm" aria-hidden="true">folder_open</span>Datoteke</h2><span class="spacer"></span>
+      <button type="button" class="icon-btn" id="drawer-close" aria-label="Zapri"><span class="ms sm" aria-hidden="true">close</span></button></div>
+    <div class="fd-drop" id="drawer-drop">
+      <span class="ms" aria-hidden="true">upload</span>
+      <div><b>Povlecite datoteke, mape ali ZIP sem</b><br><span class="small muted">PDF, Word (.docx, .doc), Excel, CSV, TXT, e-pošta, slike, DXF · do 25 MB</span></div>
+      <div class="fd-drop-btns"><button type="button" class="btn btn-sm btn-primary" data-pick="files">Datoteke</button><button type="button" class="btn btn-sm" data-pick="folder">Mapa</button></div>
+    </div>
+    <div class="fd-count" id="drawer-count"></div>
+    <div class="fd-tree tree" id="tree"></div>
+    <div class="fd-foot">
+      <span class="small muted"><span class="ms xs" aria-hidden="true">lock</span> Izvirniki ostanejo nespremenjeni.</span>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-ghost btn-sm danger-txt" id="clear-all"><span class="ms xs" aria-hidden="true">delete_sweep</span>Počisti vse</button>
+    </div>
+  </aside>
+</div>
+<div class="drop-overlay" id="drop-overlay" hidden><div><span class="ms" aria-hidden="true">upload_file</span><b>Spustite datoteke, mape ali ZIP kjerkoli v delovni prostor</b><span class="small">Podprto: PDF, Word (.docx, .doc), Excel, EML, TXT, DXF in slike (JPG/PNG/WEBP) · obstoječe datoteke ostanejo.</span></div></div>
+<input type="file" id="file-input" accept=".pdf,.docx,.doc,.xlsx,.csv,.txt,.eml,.zip,.dxf,image/jpeg,image/png,image/webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
+<input type="file" id="folder-input" webkitdirectory multiple hidden>
+
+<script src="../data.js"></script>
+<script src="../price.js"></script>
+<script src="../app.js"></script>
+<script>
+INPRO.ready.then(function () {
+  const { state, save, esc, icon, toast, modal, download, fmtSize, today, settingsDialog } = INPRO;
+  const $ = (id) => document.getElementById(id);
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* poln/zaseben */ } };
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+  const plural = (n, f) => `${n} ${n % 100 === 1 ? f[0] : n % 100 === 2 ? f[1] : n % 100 === 3 || n % 100 === 4 ? f[2] : f[3]}`;
+  const DAT = ["datoteka", "datoteki", "datoteke", "datotek"];
+  const sec = (ms) => (ms / 1000).toFixed(1).replace(".", ",");
+  let sid = localStorage.getItem("inpro-asst-sid");
+  if (!/^[0-9a-f-]{36}$/.test(sid || "")) { sid = uuid(); localStorage.setItem("inpro-asst-sid", sid); }
+  const api = (p) => `/api/assistant/s/${sid}${p || ""}`;
+  let prefs = load("inpro-asst-prefs-" + sid, { off: {}, tpl: {}, closed: {} });
+  let chat = load("inpro-asst-chat-" + sid, []);
+  let files = [], outputs = [], ai = { mode: "demo" };
+  let sessionLoaded = false;
+  let tier = INPRO.tier(); // izbira v brskalniku, sicer privzeti način strežnika
+  let depth = INPRO.depth();
+  let running = false, pendingTask = null;
+  function mergeOutputs(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    const byId = new Map(outputs.map((o) => [o.id, o]));
+    for (const o of list) byId.set(o.id, o);
+    outputs = [...byId.values()];
+  }
+  const savePrefs = () => store("inpro-asst-prefs-" + sid, prefs);
+  const saveChat = () => store("inpro-asst-chat-" + sid, chat.slice(-60));
+
+  /** Datoteke iz knjižnice predlog so ob prvem prikazu že označene kot Predloga. */
+  function markLibrary() {
+    prefs.seen = prefs.seen || {};
+    let ch = false;
+    for (const f of files) if (f.origin === "predloga" && !prefs.seen[f.id]) { prefs.seen[f.id] = 1; prefs.tpl[f.id] = true; ch = true; }
+    if (ch) savePrefs();
+  }
+  function friendlyError(msg, status) {
+    const s = String(msg || "").trim();
+    if (!s || /^(Failed to fetch|NetworkError|Load failed|fetch failed)$/i.test(s)) {
+      return "Povezava s strežnikom trenutno ni mogoča. Preverite, ali aplikacija teče, in poskusite znova.";
+    }
+    if (/Unexpected token|JSON\.parse|is not valid JSON/i.test(s)) {
+      return "Strežnik je vrnil nepričakovan odgovor. Osvežite stran in poskusite znova.";
+    }
+    if (status === 413) return "Datoteka je prevelika (največja dovoljena velikost je 25 MB).";
+    if (status === 401) return "Seja je potekla. Osvežite stran in se znova prijavite.";
+    if (status >= 500 && /^(Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)$/i.test(s)) {
+      return "Na strežniku je prišlo do začasne težave. Poskusite znova čez nekaj trenutkov.";
+    }
+    if (/^(Bad Request|Not Found|Forbidden|Method Not Allowed|Conflict)$/i.test(s)) {
+      return "Zahteve ni bilo mogoče izvesti. Osvežite stran in poskusite znova.";
+    }
+    return s;
+  }
+  async function errorOf(res) {
+    try { const j = await res.json(); if (j && j.error) return friendlyError(j.error, res.status); } catch (e) { /* */ }
+    return friendlyError("", res.status);
+  }
+  async function refresh() {
+    try {
+      const r = await fetch(api());
+      if (!r.ok) throw new Error(await errorOf(r));
+      const s = await r.json();
+      files = s.files || []; outputs = s.outputs || []; ai = s.ai || ai;
+      sessionLoaded = true;
+      markLibrary();
+    } catch (e) { toast(friendlyError(e.message), "error"); }
+    renderFiles(); renderHead(); renderResults();
+    if (!chat.length) renderChat({ scroll: "none" });
+    else if (sessionLoaded) renderChat({ scroll: "none" });
+  }
+
+  // ================= Datoteke: vrstica čipov + predal z drevesom =================
+  const KIND_IC = { pdf: "picture_as_pdf", docx: "article", doc: "article", xlsx: "table_chart", csv: "table_chart", txt: "description", eml: "mail", image: "image", zip: "folder_zip", dxf: "architecture", binary: "draft" };
+  const selected = (f) => !prefs.off[f.id];
+  const selFiles = () => files.filter(selected);
+  const dotOf = (f) => f.status === "Prebrano" ? "ok" : f.status === "Sken / OCR" ? (f.readVia === "ocr" ? "ocr" : "warn") : "mute";
+  const dotTitle = (f) => f.status === "Prebrano" ? "Prebrano" : f.status === "Sken / OCR" ? (f.readVia === "ocr" ? "Besedilo prebrano s slike" : "Skeniran dokument ali slika – obdela ga AI asistent") : "Samo priloga – vsebine te datoteke ni mogoče prebrati";
+
+  function countText() {
+    const sel = selFiles();
+    const dirs = new Set(sel.map((f) => f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : null).filter(Boolean));
+    return `${icon("check_circle", "xs")}Priloženo za obdelavo: <b>${plural(sel.length, DAT)}</b>${dirs.size ? ` (${plural(dirs.size, ["mapa", "mapi", "mape", "map"])})` : ""}${sel.length < files.length ? ` <span class="muted">od ${files.length}</span>` : ""}`;
+  }
+  const chipStateHtml = (f) => {
+    if (prefs.tpl[f.id]) return `<span class="fc-st tpl">Predloga</span>`;
+    if (f.status === "Prebrano") return `<span class="fc-st ok">Prebrano</span>`;
+    if (f.status === "Sken / OCR") return `<span class="fc-st ${f.readVia === "ocr" ? "ok" : "warn"}">${f.readVia === "ocr" ? "Prebrano" : "Za pregled"}</span>`;
+    return `<span class="fc-st mute">Priloga</span>`;
+  };
+  const MAX_CHIPS = 10;
+  function renderFiles() {
+    $("files-bar").hidden = !files.length;
+    if (files.length) {
+      $("ctx-count").innerHTML = countText();
+      $("edit-list").innerHTML = `${icon("account_tree", "xs")}Uredi seznam (${files.length})`;
+      const list = [...files].sort((a, b) => a.path.localeCompare(b.path, "sl"));
+      $("fb-chips").innerHTML = list.slice(0, MAX_CHIPS).map((f) => `<span class="fchip ${selected(f) ? "" : "off"} ${prefs.tpl[f.id] ? "tpl" : ""}">
+          <button type="button" class="fc-main" data-toggle-f="${f.id}" aria-pressed="${selected(f)}" title="${esc(f.path)} – ${dotTitle(f)}. Klik: ${selected(f) ? "izključi iz" : "vključi v"} kontekst">
+            <span class="dot ${dotOf(f)}"></span>${icon(KIND_IC[f.kind] || "draft", "xs")}<span class="fc-name">${esc(f.name)}</span>${chipStateHtml(f)}</button>
+          <button type="button" class="fc-tpl" data-tpl="${f.id}" title="${prefs.tpl[f.id] ? "Predloga (mušter) – klik odstrani oznako" : "Označi kot predlogo (mušter)"}" aria-label="Predloga">${icon("bookmark", "xs")}</button>
+          <button type="button" class="fc-rm" data-rmf="${f.id}" title="Odstrani datoteko" aria-label="Odstrani datoteko ${esc(f.name)}">${icon("close", "xs")}</button></span>`).join("") +
+        (list.length > MAX_CHIPS ? `<button type="button" class="fchip more" id="more-chips">+ še ${list.length - MAX_CHIPS}</button>` : "");
+    }
+    renderTree();
+  }
+  $("fb-chips").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.id === "more-chips") return openDrawer();
+    if (b.dataset.toggleF) { const id = b.dataset.toggleF; prefs.off[id] ? delete prefs.off[id] : (prefs.off[id] = true); savePrefs(); renderFiles(); }
+    if (b.dataset.tpl) toggleTpl(b.dataset.tpl);
+    if (b.dataset.rmf) {
+      const f = files.find((x) => x.id === b.dataset.rmf);
+      if (f) confirmBox("Izbriši dokument", `Odstranim dokument »<b>${esc(f.name)}</b>« iz tega pogovora? Izvirniki v projektih in na vašem računalniku ostanejo.`, "Izbriši", () => removeFiles([f.id], `»${f.name}«`));
+    }
+  });
+  /** Odstrani datoteke samo iz seje AI Asistenta (data/assistant-tmp). Izvirniki v projektih ostanejo. */
+  async function removeFiles(ids, label) {
+    if (!ids.length) return;
+    try {
+      const r = await fetch(api("/files/remove"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+      if (!r.ok) throw new Error(await errorOf(r));
+    } catch (e) { return toast("Odstranitev ni uspela: " + e.message, "error"); }
+    const set = new Set(ids);
+    ids.forEach((id) => { delete prefs.off[id]; delete prefs.tpl[id]; }); savePrefs();
+    // zapri odprt predogled odstranjene datoteke
+    document.querySelectorAll(".modal-bg").forEach((m) => { if ([...set].some((id) => m.innerHTML.includes("/files/" + id))) m.remove(); });
+    files = files.filter((x) => !set.has(x.id));
+    renderFiles();
+    if (!files.length) { closeDrawer(); if (!chat.length) renderChat({ scroll: "none" }); }
+    else if (!chat.length) renderChat({ scroll: "none" });
+    toast(ids.length === 1 ? `${label} odstranjena iz pogovora.` : `Iz pogovora odstranjeno: ${plural(ids.length, DAT)}.`, "delete");
+  }
+  function confirmBox(title, text, okLabel, onOk) {
+    const d = modal({ title, body: `<p>${text}</p>`, actions: `<button class="btn" data-close>Prekliči</button><button class="btn btn-danger" id="cb-ok">${icon("delete", "sm")}${esc(okLabel)}</button>` });
+    d.el.querySelector("#cb-ok").addEventListener("click", () => { d.close(); onOk(); });
+  }
+  function clearFiles() {
+    if (!files.length) return;
+    const go = () => removeFiles(files.map((f) => f.id), "");
+    if (files.length > 1) confirmBox("Počisti vse datoteke", `Odstranim vseh ${plural(files.length, DAT)} iz tega pogovora? Pogovor in rezultati ostanejo, izvirniki v projektih in na vašem računalniku se ne izbrišejo.`, "Počisti vse", go);
+    else go();
+  }
+  $("fb-clear").addEventListener("click", clearFiles);
+  $("clear-all").addEventListener("click", clearFiles);
+  function toggleTpl(id) {
+    const f = files.find((x) => x.id === id); if (!f) return;
+    prefs.tpl[id] ? delete prefs.tpl[id] : (prefs.tpl[id] = true); savePrefs(); renderFiles();
+    toast(prefs.tpl[id] ? `»${f.name}« je označen kot predloga (mušter).` : "Oznaka predloge odstranjena.", "bookmark");
+  }
+
+  // Drevo v predalu
+  function buildTree() {
+    const root = { path: "", dirs: new Map(), files: [] };
+    for (const f of files) {
+      const parts = f.path.split("/"); parts.pop();
+      let node = root, acc = "";
+      for (const p of parts) {
+        acc = acc ? acc + "/" + p : p;
+        if (!node.dirs.has(p)) node.dirs.set(p, { name: p, path: acc, dirs: new Map(), files: [] });
+        node = node.dirs.get(p);
+      }
+      node.files.push(f);
+    }
+    return root;
+  }
+  const filesUnder = (node) => [...node.files, ...[...node.dirs.values()].flatMap(filesUnder)];
+  function statusLabel(f) {
+    if (prefs.tpl[f.id]) return `<span class="st st-tpl">Predloga</span>`;
+    if (f.status === "Prebrano") return `<span class="st st-ok">Prebrano</span>`;
+    if (f.status === "Sken / OCR") return `<span class="st ${f.readVia === "ocr" ? "st-ok" : "st-warn"}" title="${dotTitle(f)}">${f.readVia === "ocr" ? "Prebrano ✓" : "Sken / slika"}</span>`;
+    return `<span class="st st-mute" title="${esc(f.note || "Vsebine ni mogoče prebrati – shranite kot PDF, Word ali Excel")}">Samo priloga</span>`;
+  }
+  function fileRow(f, depth) {
+    return `<div class="t-row" style="--d:${depth}">
+      <input type="checkbox" data-f="${f.id}" ${selected(f) ? "checked" : ""} aria-label="V kontekstu: ${esc(f.name)}">
+      ${icon(KIND_IC[f.kind] || "draft", "xs t-ic")}
+      <span class="t-name" title="${esc(f.path)}${f.note ? " – " + esc(f.note) : ""}">${esc(f.name)}</span>
+      <span class="t-size">${fmtSize(f.size)}</span>${statusLabel(f)}
+      <span class="t-act">
+        <button type="button" data-pv="${f.id}" title="Predogled" aria-label="Predogled ${esc(f.name)}">${icon("visibility", "xs")}</button>
+        <button type="button" data-tpl="${f.id}" class="${prefs.tpl[f.id] ? "on" : ""}" title="${prefs.tpl[f.id] ? "Odstrani oznako predloge" : "Označi kot predlogo (mušter)"}" aria-label="Označi kot predlogo">${icon("bookmark", "xs")}</button>
+        <button type="button" data-rm="${f.id}" title="Odstrani datoteko" aria-label="Odstrani ${esc(f.name)}">${icon("close", "xs")}</button>
+      </span></div>`;
+  }
+  function dirRows(node, depth) {
+    let html = "";
+    for (const d of [...node.dirs.values()].sort((a, b) => a.name.localeCompare(b.name, "sl"))) {
+      const all = filesUnder(d), on = all.filter(selected).length, closed = prefs.closed[d.path];
+      html += `<div class="t-row t-dir" style="--d:${depth}">
+        <input type="checkbox" data-dir="${esc(d.path)}" ${on === all.length ? "checked" : ""} ${on && on < all.length ? "data-ind" : ""} aria-label="Mapa ${esc(d.name)} v kontekstu">
+        <button type="button" class="t-caret" data-toggle="${esc(d.path)}" aria-expanded="${!closed}">${icon(closed ? "chevron_right" : "expand_more", "xs")}${icon(closed ? "folder" : "folder_open", "xs t-ic")}<span class="t-name">${esc(d.name)}</span></button>
+        <span class="t-size">${all.length}</span>
+        <span class="t-act"><button type="button" data-rmdir="${esc(d.path)}" title="Odstrani mapo" aria-label="Odstrani mapo ${esc(d.name)}">${icon("delete", "xs")}</button></span></div>`;
+      if (!closed) html += dirRows(d, depth + 1);
+    }
+    for (const f of [...node.files].sort((a, b) => a.name.localeCompare(b.name, "sl"))) html += fileRow(f, depth);
+    return html;
+  }
+  function renderTree() {
+    const tree = $("tree");
+    tree.innerHTML = files.length ? dirRows(buildTree(), 0) : `<div class="empty small">${icon("upload_file")}<p>Še ni datotek.</p></div>`;
+    tree.querySelectorAll("[data-ind]").forEach((c) => { c.indeterminate = true; });
+    $("drawer-count").innerHTML = files.length ? countText() : "";
+  }
+  $("tree").addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.dataset.f) { t.checked ? delete prefs.off[t.dataset.f] : (prefs.off[t.dataset.f] = true); }
+    if (t.dataset.dir != null) {
+      const p = t.dataset.dir;
+      files.filter((f) => f.path.startsWith(p + "/")).forEach((f) => { t.checked ? delete prefs.off[f.id] : (prefs.off[f.id] = true); });
+    }
+    savePrefs(); renderFiles();
+  });
+  $("tree").addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.toggle != null) { const p = b.dataset.toggle; prefs.closed[p] ? delete prefs.closed[p] : (prefs.closed[p] = true); savePrefs(); renderTree(); return; }
+    if (b.dataset.rmdir != null) {
+      const p = b.dataset.rmdir, name = p.split("/").pop();
+      const ids = files.filter((f) => f.path.startsWith(p + "/")).map((f) => f.id);
+      const go = () => removeFiles(ids, `Mapa »${name}«`);
+      return ids.length > 1 ? confirmBox("Odstrani mapo", `Odstranim mapo »${esc(name)}« z ${plural(ids.length, DAT)} iz pogovora? Izvirniki ostanejo.`, "Odstrani mapo", go) : go();
+    }
+    const f = files.find((x) => x.id === (b.dataset.pv || b.dataset.tpl || b.dataset.rm));
+    if (!f) return;
+    if (b.dataset.pv) previewInput(f);
+    if (b.dataset.tpl) toggleTpl(f.id);
+    if (b.dataset.rm) confirmBox("Izbriši dokument", `Odstranim dokument »<b>${esc(f.name)}</b>« iz tega pogovora? Izvirniki v projektih in na vašem računalniku ostanejo.`, "Izbriši", () => removeFiles([f.id], `»${f.name}«`));
+  });
+  const openDrawer = () => { $("drawer").hidden = false; setTimeout(() => $("drawer-close").focus(), 20); };
+  const closeDrawer = () => { $("drawer").hidden = true; };
+  $("edit-list").addEventListener("click", openDrawer);
+  $("drawer-close").addEventListener("click", closeDrawer);
+  $("drawer").addEventListener("click", (e) => { if (e.target.id === "drawer") closeDrawer(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeDrawer(); closePops(); } });
+
+  async function previewInput(f) {
+    let body;
+    const isCadReadable = f.kind === "dxf";
+    if (f.kind === "pdf") body = `<iframe class="pv-frame" src="${api("/files/" + f.id)}#navpanes=0&view=FitH" title="${esc(f.name)}"></iframe>`;
+    else if (f.kind === "image") body = `<img class="pv-img" src="${api("/files/" + f.id)}" alt="${esc(f.name)}">`;
+    else if (f.kind === "binary") body = `<div class="callout info">${icon("info", "sm")}<span>Vsebine te vrste datoteke ni mogoče prebrati. Za pregled vsebine jo v izvirnem programu shranite kot PDF, Word, Excel ali sliko in jo naložite znova.</span></div>`;
+    else {
+      const r = await fetch(api(`/files/${f.id}/text`));
+      const t = r.ok ? (await r.json()).text : "";
+      body = t
+        ? `<pre class="pv-text">${esc(t)}</pre>`
+        : `<div class="callout warn">${icon("info", "sm")}<span>Iz te datoteke še ni bilo mogoče prebrati besedila. Če gre za skeniran dokument ali sliko, pošljite ukaz asistentu, da jo prebere.</span></div>`;
+    }
+    const rerunBtn = isCadReadable ? `<button type="button" class="btn" id="pv-rerun-ai">${icon("auto_awesome", "sm")}Ponovi AI</button>` : "";
+    const d = modal({ title: f.name, wide: true, body: `<div class="muted small" style="margin-bottom:8px">${esc(f.path)} · ${fmtSize(f.size)}${f.pages ? ` · ${f.pages} str.` : ""} · ${esc(dotTitle(f))}</div>${body}`,
+      actions: `${rerunBtn}<a class="btn" href="${api("/files/" + f.id)}" download="${esc(f.name)}">${icon("download", "sm")}Prenesi izvirnik</a><button class="btn btn-primary" data-close>Zapri</button>` });
+    const rb = d.el.querySelector("#pv-rerun-ai");
+    if (rb) rb.addEventListener("click", () => { d.close(); ask(`Preglej in povzemi CAD načrt »${f.name}« (sloje, bloke, besedila, mere).`); });
+  }
+
+  // ---------- Nalaganje (datoteke, mape, ZIP) ----------
+  const MAX = 25 * 1024 * 1024;
+  async function uploadAll(list) {
+    list = list.filter((x) => x.file && !/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(x.path));
+    if (!list.length) return;
+    const st = $("upl-status"); st.hidden = false;
+    let ok = 0; const warns = [];
+    for (const [i, { file, path }] of list.entries()) {
+      st.innerHTML = `${icon("progress_activity", "xs spin")} Nalagam ${i + 1}/${list.length}: <b>${esc(file.name)}</b>`;
+      if (/\.dwg$/i.test(file.name)) { warns.push(`${file.name}: Format .dwg ni podprt. Načrt v CAD programu shranite kot .dxf ali izvozite v .pdf in ga naložite znova.`); continue; }
+      if (file.size > MAX) { warns.push(`${file.name}: večja od 25 MB – preskočeno.`); continue; }
+      if (!file.size) { warns.push(`${file.name}: prazna datoteka – preskočeno.`); continue; }
+      try {
+        const r = await fetch(api("/upload"), { method: "POST", headers: { "X-File-Name": encodeURIComponent(file.name), "X-File-Path": encodeURIComponent(path || file.name) }, body: file });
+        if (!r.ok) throw new Error(await errorOf(r));
+        const j = await r.json(); ok += j.files.length; warns.push(...j.warnings);
+      } catch (e) { warns.push(`${file.name}: ${e.message}`); }
+    }
+    st.hidden = true;
+    await refresh();
+    if (!chat.length) renderChat({ scroll: "none" });
+    toast(`Dodano: ${plural(ok, DAT)}` + (warns.length ? ` · opozorila: ${warns.length}` : ""), warns.length ? "warning" : "check_circle");
+    if (warns.length) modal({ title: "Opozorila pri nalaganju", body: unifiedNoticeBox(warns, { upload: true, open: true }), actions: `<button class="btn btn-primary" data-close>Razumem</button>` });
+    if (pendingTask && ok) { $("prompt").value = pendingTask; autoGrow(); $("prompt").focus(); pendingTask = null; toast("Datoteke so dodane – preverite ukaz in pritisnite Pošlji.", "bolt"); }
+  }
+  async function fromDrop(dt) {
+    const entries = [...(dt.items || [])].map((i) => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    if (!entries.length) return [...dt.files].map((f) => ({ file: f, path: f.name }));
+    const out = [];
+    async function walk(entry, prefix) {
+      if (entry.isFile) { const file = await new Promise((res, rej) => entry.file(res, rej)); out.push({ file, path: prefix + file.name }); return; }
+      const reader = entry.createReader(); let batch;
+      do { batch = await new Promise((res, rej) => reader.readEntries(res, rej)); for (const e of batch) await walk(e, prefix + entry.name + "/"); } while (batch.length);
+    }
+    for (const e of entries) await walk(e, "");
+    return out;
+  }
+  const pick = (kind) => { closePops(); $(kind === "folder" ? "folder-input" : "file-input").click(); };
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-pick]"); if (b) pick(b.dataset.pick); });
+  $("file-input").addEventListener("change", (e) => { uploadAll([...e.target.files].map((f) => ({ file: f, path: f.name }))); e.target.value = ""; });
+  $("folder-input").addEventListener("change", (e) => { uploadAll([...e.target.files].map((f) => ({ file: f, path: f.webkitRelativePath || f.name }))); e.target.value = ""; });
+  let dragDepth = 0;
+  const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  const setDragUi = (on) => {
+    $("drop-overlay").hidden = !on;
+    const cvChat = $("cv-chat");
+    if (cvChat) cvChat.classList.toggle("drag-active", on);
+  };
+  document.addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; setDragUi(true); });
+  document.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  document.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; setDragUi(false); } });
+  window.addEventListener("blur", () => { dragDepth = 0; setDragUi(false); });
+  document.addEventListener("drop", async (e) => { e.preventDefault(); dragDepth = 0; setDragUi(false); if (e.dataTransfer && e.dataTransfer.files.length) uploadAll(await fromDrop(e.dataTransfer)); });
+
+  /** Nov pogovor: počisti sporočila, datoteke in rezultate (samo začasna seja AI Asistenta). */
+  async function resetAll() {
+    if (running) return toast("Počakajte, da se trenutni ukaz zaključi.", "schedule");
+    await fetch(api(), { method: "DELETE" }).catch(() => {});
+    localStorage.removeItem("inpro-asst-prefs-" + sid); localStorage.removeItem("inpro-asst-chat-" + sid);
+    sid = uuid(); localStorage.setItem("inpro-asst-sid", sid);
+    prefs = { off: {}, tpl: {}, closed: {} }; chat = []; files = []; outputs = [];
+    current = null; draft = null; dirty = false; live.summary = null; $("live").hidden = true; $("prompt").value = "";
+    document.querySelectorAll(".modal-bg").forEach((m) => m.remove());
+    setPanel(false); closeDrawer(); renderFiles(); renderResults(); renderChat({ scroll: "none" }); refresh();
+    toast("Nov pogovor – vse je počiščeno.");
+  }
+
+  // ================= Pogovor =================
+  const TASKS = [
+    ["summarize", "Preglej in povzemi", "Kratek pregled vsebine datotek", "Preglej izbrane datoteke in pripravi jasen povzetek glavnih podatkov, odločitev in odprtih vprašanj."],
+    ["rule", "Preveri neskladja", "Naročniki, parcele, datumi in zneski", "Preglej izbrane datoteke in poišči napake ter neskladja (naročnik, parcelna številka, datumi, zneski, slovnica)."],
+    ["picture_as_pdf", "Združi PDF", "Izbrane datoteke v enem dokumentu", "Združi izbrane PDF datoteke in slike v en PDF v smiselnem vrstnem redu."],
+    ["edit_document", "Dopolni Word predlogo", "Uporabi podatke iz priloženih datotek", "Dopolni označeno Word predlogo s podatki iz ostalih izbranih datotek. Cen ne ugibaj."],
+    ["description", "Pripravi osnutek", "Ponudba ali dokumentacija za pregled", "Pripravi osnutek ponudbe ali projektne dokumentacije v Wordu iz podatkov v izbranih datotekah. Cen ne ugibaj."],
+  ];
+  const QUICK = [...TASKS.map((t) => [t[0], t[1], t[3]]),
+    ["table_view", "Izvozi povzetek v Excel", "Izvozi povzetek izbranih datotek v Excel (ime, vrsta, naročnik, parcela, k.o., lokacija, datum)."]];
+
+  const taskCards = (big) => `<div class="tasks ${big ? "big" : ""}">${TASKS.map((t, i) => `<button type="button" class="task" data-task="${i}">
+      <span class="task-ic">${icon(t[0])}</span><span><b>${esc(t[1])}</b><br><span class="muted small">${esc(t[2])}</span></span></button>`).join("")}</div>`;
+
+  function renderHead() {
+    const g = ai.mode === "gemini";
+    const chip = $("mode-chip");
+    chip.innerHTML = g ? `${icon("auto_awesome", "xs")}AI Asistent · ${tier === "free" ? "varčni način" : "hitri način"}` : `${icon("science", "xs")}Osnovni način (brez AI)`;
+    chip.className = "mode-chip" + (g ? " on" : "");
+    chip.title = g ? "Klik: preklop med varčnim in hitrim načinom obdelave. Podrobneje v Nastavitvah." : "Napredna AI obdelava trenutno ni vklopljena – aplikacija uporablja osnovna pravila.";
+    const n = new Set(outputs.map((o) => o.group)).size;
+    $("open-results").hidden = !n || panelOpen;
+    $("open-results").innerHTML = `${icon("inventory_2", "xs")}Rezultati (${n})`;
+    renderDepthToggle();
+  }
+  function renderDepthToggle() {
+    const btn = $("depth-toggle");
+    if (!btn) return;
+    const isThorough = depth === "thorough";
+    btn.className = "depth-toggle " + (isThorough ? "thorough" : "fast");
+    btn.setAttribute("aria-pressed", String(isThorough));
+    btn.innerHTML = `${icon(isThorough ? "verified" : "bolt", "xs")}<span>${isThorough ? "Temeljit" : "Hitri"}</span>`;
+    btn.title = isThorough
+      ? "Temeljit pregled (privzeto): 3-stopenjska analiza vseh strani, navzkrižno preverjanje neskladij in šele nato izvoz. Klik za preklop v Hitri pregled."
+      : "Hitri pregled: kratek enostopenjski odgovor za preprosta vprašanja. Klik za preklop v Temeljit pregled.";
+  }
+  $("depth-toggle").addEventListener("click", () => {
+    const next = depth === "thorough" ? "fast" : "thorough";
+    INPRO.setDepth(next);
+    toast(next === "thorough" ? "Temeljit pregled: prednost imata natančnost in navzkrižna primerjava." : "Hitri pregled: kratek odgovor v enem prehodu.", "auto_awesome");
+  });
+  window.addEventListener("inpro-depth", () => { depth = INPRO.depth(); renderDepthToggle(); });
+  $("mode-chip").addEventListener("click", () => {
+    if (ai.mode !== "gemini") return settingsDialog();
+    INPRO.setTier(tier === "free" ? "paid" : "free");
+    toast(tier === "free" ? "Varčni način: med posameznimi koraki so kratki premori." : "Hitri način: obdelava poteka brez premorov.", "auto_awesome");
+  });
+  window.addEventListener("inpro-tier", () => { tier = INPRO.tier(); renderHead(); renderLive(); });
+  $("new-chat").addEventListener("click", () => {
+    if (!chat.length && !files.length && !outputs.length) return toast("Pogovor je že prazen.");
+    confirmBox("Nov pogovor", "Začnem na čisto? Počistim sporočila, naložene datoteke in rezultate tega pogovora. Izvirniki v projektih (Dokumenti) in na vašem računalniku ostanejo.", "Začni na novo", resetAll);
+  });
+
+  // ---------- Izberi shranjeno predlogo (zavihek Predloge) ----------
+  async function addTemplateToChat(id) {
+    const r = await fetch(api("/templates/" + id), { method: "POST" });
+    if (!r.ok) throw new Error(await errorOf(r));
+    const f = (await r.json()).files[0];
+    await refresh(); if (!chat.length) renderChat({ scroll: "none" });
+    toast(`Predloga »${f.name}« je dodana in označena kot mušter.`, "bookmark");
+  }
+  $("pick-template").addEventListener("click", async () => {
+    closePops();
+    let list = [];
+    try { const r = await fetch("/api/templates"); if (!r.ok) throw new Error(await errorOf(r)); list = (await r.json()).templates; }
+    catch (e) { return toast("Predlog ni bilo mogoče naložiti: " + e.message, "error"); }
+    if (!list.length) {
+      return modal({ title: "Izberi shranjeno predlogo", body: `<div class="empty small">${icon("bookmarks")}<p>V knjižnici še ni predlog. Word muštre za ponudbe, DGD, PZI ali PID shranite v zavihku Predloge.</p></div>`,
+        actions: `<button class="btn" data-close>Zapri</button><a class="btn btn-primary" href="${INPRO.page(INPRO.PAGES.predloge)}">${icon("bookmarks", "sm")}Odpri Predloge</a>` });
+    }
+    const inChat = new Set(files.filter((f) => f.origin === "predloga").map((f) => f.name.replace(/\.docx$/i, "")));
+    const d = modal({ title: "Izberi shranjeno predlogo (mušter)", wide: true,
+      body: `<div class="ex-list">${list.sort((a, b) => a.name.localeCompare(b.name, "sl")).map((t) => `<button type="button" class="ex-row ex-btn" data-t="${t.id}">
+          ${icon("article", "xs t-ic")}<span class="ex-name"><b>${esc(t.name)}</b><span class="muted small">${esc(t.category)} · ${t.placeholders.length ? "polja: " + esc(t.placeholders.slice(0, 6).join(", ")) + (t.placeholders.length > 6 ? " …" : "") : "brez oznak"}</span></span>
+          ${inChat.has(t.name.replace(/\.docx$/i, "")) ? `<span class="st st-ok">že v pogovoru</span>` : `<span class="st st-lib">${esc(t.category)}</span>`}</button>`).join("")}</div>
+        <p class="small muted" style="margin-top:8px">Klik doda kopijo predloge v pogovor. Izvirnik v knjižnici ostane nespremenjen.</p>`,
+      actions: `<button class="btn" data-close>Prekliči</button>` });
+    d.el.querySelector(".ex-list").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-t]"); if (!b) return;
+      busy(b, async () => { await addTemplateToChat(b.dataset.t); d.close(); });
+    });
+  });
+  async function importTemplatesFromLibrary() {
+    const ids = load("inpro-asst-tpl-import", null);
+    if (!ids || !ids.length) return;
+    localStorage.removeItem("inpro-asst-tpl-import");
+    for (const id of ids) { try { await addTemplateToChat(id); } catch (e) { toast("Predloge ni bilo mogoče dodati: " + e.message, "error"); } }
+  }
+
+  // ---------- Izberi iz obstoječih dokumentov (zavihek Dokumenti) ----------
+  $("pick-existing").addEventListener("click", () => {
+    closePops();
+    const docs = state.documents.filter((d) => d.fileId);
+    const projName = (id) => { const p = state.projects.find((x) => x.id === id); return p ? p.name : "Brez projekta"; };
+    const inChat = new Set(files.filter((f) => f.origin === "dokumenti").map((f) => f.name));
+    if (!docs.length) {
+      return modal({ title: "Izberi iz obstoječih dokumentov", body: `<div class="empty small">${icon("folder_off")}<p>V zavihku Dokumenti še ni naloženih datotek.</p></div>`, actions: `<button class="btn btn-primary" data-close>V redu</button>` });
+    }
+    const d = modal({ title: "Izberi iz obstoječih dokumentov", wide: true,
+      body: `<input class="input" id="ex-q" type="search" placeholder="Išči po imenu ali projektu …" aria-label="Išči dokumente">
+        <div class="ex-list" id="ex-list"></div>`,
+      actions: `<span class="muted small" id="ex-n" style="margin-right:auto"></span><button class="btn" data-close>Prekliči</button><button class="btn btn-primary" id="ex-ok" disabled>${icon("add", "sm")}Dodaj v pogovor</button>` });
+    const chosen = new Set();
+    const draw = () => {
+      const q = d.el.querySelector("#ex-q").value.trim().toLowerCase();
+      const list = docs.filter((x) => !q || (x.name + " " + projName(x.project)).toLowerCase().includes(q));
+      d.el.querySelector("#ex-list").innerHTML = list.length ? list.map((x) => `<label class="ex-row">
+          <input type="checkbox" data-ex="${esc(x.fileId)}" ${chosen.has(x.fileId) ? "checked" : ""}>
+          ${icon(/pdf/i.test(x.ext || x.name) ? "picture_as_pdf" : /docx?$/i.test(x.ext || x.name) ? "article" : /xlsx?$|csv/i.test(x.ext || x.name) ? "table_chart" : "draft", "xs t-ic")}
+          <span class="ex-name"><b>${esc(x.name)}</b><span class="muted small">${esc(projName(x.project))}${x.size ? " · " + esc(x.size) : ""}</span></span>
+          ${inChat.has(x.name) ? `<span class="st st-ok">že v pogovoru</span>` : ""}</label>`).join("") : `<p class="muted small">Ni zadetkov.</p>`;
+      d.el.querySelector("#ex-n").textContent = chosen.size ? `Izbrano: ${plural(chosen.size, DAT)}` : "";
+      d.el.querySelector("#ex-ok").disabled = !chosen.size;
+    };
+    d.el.querySelector("#ex-q").addEventListener("input", draw);
+    d.el.querySelector("#ex-list").addEventListener("change", (e) => { const id = e.target.dataset.ex; if (!id) return; e.target.checked ? chosen.add(id) : chosen.delete(id); draw(); });
+    d.el.querySelector("#ex-ok").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+      const r = await fetch(api("/import"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileIds: [...chosen] }) });
+      if (!r.ok) throw new Error(await errorOf(r));
+      const j = await r.json(); d.close();
+      await refresh(); if (!chat.length) renderChat({ scroll: "none" });
+      toast(`Iz Dokumentov dodano: ${plural(j.files.length, DAT)}.`);
+    }));
+    draw();
+  });
+
+  // Hitri ukazi in meni »Dodaj«
+  $("quick-pop").innerHTML = QUICK.map((q, i) => `<button type="button" data-quick="${i}">${icon(q[0], "xs")}${esc(q[1])}</button>`).join("");
+  function closePops() { ["quick-pop", "add-pop"].forEach((id) => { $(id).hidden = true; }); $("quick-btn").setAttribute("aria-expanded", "false"); $("add-btn").setAttribute("aria-expanded", "false"); }
+  const togglePop = (pop, btn) => { const open = $(pop).hidden; closePops(); $(pop).hidden = !open; $(btn).setAttribute("aria-expanded", String(open)); };
+  $("quick-btn").addEventListener("click", (e) => { e.stopPropagation(); togglePop("quick-pop", "quick-btn"); });
+  $("add-btn").addEventListener("click", (e) => { e.stopPropagation(); togglePop("add-pop", "add-btn"); });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".pop-wrap")) closePops(); });
+  $("quick-pop").addEventListener("click", (e) => { const b = e.target.closest("[data-quick]"); if (b) { closePops(); ask(QUICK[b.dataset.quick][2]); } });
+  $("preset-row").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-preset]");
+    if (!b) return;
+    if (b.dataset.preset === "excel") return ask(QUICK[5][2]);
+    const t = TASKS[Number(b.dataset.preset)];
+    if (t) ask(t[3]);
+  });
+
+  /** Pošlje ukaz takoj – ali ga vstavi v polje, če ukaz še teče oziroma teče premor varčnega načina. */
+  function ask(text) {
+    if (!files.length) { pendingTask = text; toast("Najprej dodajte datoteke – ukaz bo pripravljen v polju za sporočilo.", "upload_file"); pick("files"); return; }
+    const cooling = ai.mode === "gemini" && tier === "free" && live.summary && live.summary.cooldownUntil > Date.now();
+    if (running || cooling) { $("prompt").value = text; autoGrow(); $("prompt").focus(); toast(running ? "Prejšnji ukaz se še zaključuje – nov ukaz je pripravljen v polju." : "Varčni način: počakajte nekaj sekund in pritisnite Pošlji.", "schedule"); return; }
+    send(text);
+  }
+
+  // ---------- Sporočila ----------
+  const outById = (id) => outputs.find((o) => o.id === id);
+  const OUT_IC = { pdf: "picture_as_pdf", docx: "article", xlsx: "table_chart", zip: "folder_zip" };
+  const isConflict = (w) => /neskladj|razlikuje|različn|ne ujema|neujem|medtem ko|izločen/i.test(w);
+  const isHard = (w) => /ni uspel|napaka|ni mogoče|zavrnil|ni dosegljiv/i.test(w);
+  // Poudari vrednosti: parcelne številke (412/3) in besedilo v »…«
+  const hl = (w) => esc(w).replace(/»([^«]{1,80})«/g, "»<b>$1</b>«").replace(/(^|[^\w/>])(\d{1,5}\/\d{1,4})(?![\w/])/g, "$1<b>$2</b>");
+  const fmtInline = (s) => esc(s)
+    .replace(/`([^`\n]{1,120})`/g, "<code>$1</code>")
+    .replace(/\*\*([^*\n]{1,200})\*\*/g, "<b>$1</b>")
+    .replace(/»([^«]{1,80})«/g, "»<b>$1</b>«")
+    .replace(/(^|[^\w/>"'])(\d{1,5}\/\d{1,4})(?![\w/])/g, "$1<b>$2</b>");
+
+  function formatReply(raw) {
+    const clean = String(raw || "").replace(/\r\n/g, "\n").replace(/^\s*```[a-z]*\s*$/gm, "").trim();
+    if (!clean) return `<div class="msg-body"><p class="msg-p">Končano.</p></div>`;
+    const lines = clean.split("\n");
+    const blocks = [];
+    const isTableSep = (s) => /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{0,}:?\s*\|?\s*$/.test(s || "");
+    const splitCells = (s) => s.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) { i++; continue; }
+      if (line.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        const headers = splitCells(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
+          rows.push(splitCells(lines[i]));
+          i++;
+        }
+        const ths = headers.map((h) => `<th>${fmtInline(h)}</th>`).join("");
+        const trs = rows.map((r) => `<tr>${headers.map((_, ci) => `<td>${fmtInline(r[ci] ?? "")}</td>`).join("")}</tr>`).join("");
+        blocks.push({ isTable: true, html: `<div class="msg-table-wrap"><table class="table compact msg-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>` });
+        continue;
+      }
+      const hm = /^(#{1,3})\s+(.+)$/.exec(line.trim());
+      if (hm) { blocks.push({ html: `<div class="msg-h">${fmtInline(hm[2])}</div>` }); i++; continue; }
+      if (/^[-*•]\s+/.test(line.trim())) {
+        const items = [];
+        while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+          items.push(`<li>${fmtInline(lines[i].trim().replace(/^[-*•]\s+/, ""))}</li>`);
+          i++;
+        }
+        blocks.push({ html: `<ul class="msg-list">${items.join("")}</ul>` });
+        continue;
+      }
+      if (/^\d+[.)]\s+/.test(line.trim())) {
+        const items = [];
+        while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) {
+          items.push(`<li>${fmtInline(lines[i].trim().replace(/^\d+[.)]\s+/, ""))}</li>`);
+          i++;
+        }
+        blocks.push({ html: `<ol class="msg-list">${items.join("")}</ol>` });
+        continue;
+      }
+      const para = [];
+      while (i < lines.length && lines[i].trim() && !/^#{1,3}\s+/.test(lines[i].trim()) && !/^[-*•]\s+/.test(lines[i].trim()) && !/^\d+[.)]\s+/.test(lines[i].trim()) && !(lines[i].includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1]))) {
+        para.push(lines[i]);
+        i++;
+      }
+      blocks.push({ html: `<p class="msg-p">${para.map(fmtInline).join("<br>")}</p>` });
+    }
+    const longReply = blocks.length > 14 || (clean.length > 1400 && blocks.length > 3 && !(blocks.length === 1 && blocks[0].isTable));
+    if (longReply) {
+      const headCount = Math.min(6, blocks.length - 1);
+      return `<div class="msg-body">${blocks.slice(0, headCount).map((b) => b.html).join("")}<details class="msg-more"><summary>Prikaži celoten odgovor</summary>${blocks.slice(headCount).map((b) => b.html).join("")}</details></div>`;
+    }
+    return `<div class="msg-body">${blocks.map((b) => b.html).join("")}</div>`;
+  }
+
+  function nextStepHint(list, isUpload) {
+    const joined = list.join(" ");
+    if (/\.dwg\b/i.test(joined)) return "Naslednji korak: načrt v CAD programu shranite kot .dxf ali .pdf in ga naložite znova.";
+    if (isConflict(joined)) return "Naslednji korak: preverite označene vrednosti v dokumentih ali uporabite gumb spodaj za pripravo dopisa stranki.";
+    if (/cen[aeo]|ročno|postavk/i.test(joined)) return "Naslednji korak: manjkajoče cene dopolnite ročno v predogledu dokumenta, nato dokument prenesite.";
+    if (/zaščiten|gesl|šifrir|poškodov|skeniran/i.test(joined)) return "Naslednji korak: zaščiteno ali neberljivo datoteko v svojem programu shranite kot odklenjen PDF in jo naložite znova.";
+    if (/prevelik|25\s*MB|18\s*MB/i.test(joined)) return "Naslednji korak: datoteko razdelite na manjše dele ali zmanjšajte ločljivost in poskusite znova.";
+    if (isUpload) return "Naslednji korak: popravite ali pretvorite navedene datoteke in jih naložite znova; ostale so že pripravljene.";
+    return "Naslednji korak: preverite navedene podatke in po potrebi dopolnite manjkajoče informacije.";
+  }
+  function unifiedNoticeBox(list, opts) {
+    const clean = [...new Set((list || []).map((w) => String(w || "").trim()).filter(Boolean))];
+    if (!clean.length) return "";
+    const o = opts || {};
+    const hasHard = clean.some(isHard);
+    const hasConf = clean.some(isConflict);
+    const tone = (hasHard || hasConf) ? "danger" : "warn";
+    const ic = hasConf ? "difference" : hasHard ? "error" : "warning";
+    const title = o.upload
+      ? (clean.length === 1 ? "Ene datoteke ni bilo mogoče v celoti dodati" : "Nekaterih datotek ni bilo mogoče v celoti dodati")
+      : hasConf
+        ? "Odkrito je neskladje med priloženimi dokumenti"
+        : hasHard
+          ? "Obdelave ni bilo mogoče izvesti v celoti"
+          : (clean.length === 1 ? "Podatek zahteva vaš pregled" : "Nekaj podatkov zahteva vaš pregled");
+    const head = clean.slice(0, 3), rest = clean.slice(3);
+    const more = rest.length ? `<details class="wbox-more"><summary>Prikaži še ${rest.length} podrobnosti</summary><ul>${rest.map((w) => `<li>${hl(w)}</li>`).join("")}</ul></details>` : "";
+    const hint = o.hint || nextStepHint(clean, !!o.upload);
+    const isOpen = (o.open || hasHard || hasConf || clean.length <= 2) ? " open" : "";
+    return `<details class="notice-det ${tone}"${isOpen}>
+      <summary class="notice-sum">${icon(ic, "sm")}<span>${esc(title)}</span><span class="notice-cnt">${clean.length}</span>${icon("expand_more", "xs notice-chev")}</summary>
+      <div class="notice-body"><ul>${head.map((w) => `<li>${hl(w)}</li>`).join("")}</ul>${more}<div class="notice-next">${icon("arrow_forward", "xs")}<span>${esc(hint)}</span></div></div>
+    </details>`;
+  }
+  function outCard(o) {
+    const cur = outById(o.id) || (!sessionLoaded ? o : null);
+    if (!cur) return `<div class="out-card gone"><div class="out-ic-box">${icon("delete", "sm out-ic")}</div>
+      <div class="out-main"><div class="out-name">${esc(o.name)}</div><div class="muted small">Rezultat je bil odstranjen</div></div></div>`;
+    const meta = [(cur.kind || "dat").toUpperCase(), cur.size ? fmtSize(cur.size) : "", cur.pages ? cur.pages + " str." : "", cur.parts ? plural(cur.parts.length, DAT) : ""].filter(Boolean).join(" · ");
+    return `<div class="out-card"><div class="out-ic-box">${icon(OUT_IC[cur.kind] || "draft", "sm out-ic")}</div>
+      <div class="out-main"><div class="out-name-row"><span class="out-name">${esc(cur.name)}</span><span class="st st-ok">Pripravljeno</span></div><div class="muted small">${meta}</div></div>
+      <div class="out-btns"><button type="button" class="btn btn-sm" data-open="${cur.id}">${icon("edit", "xs")}Predogled / Uredi</button>
+      <button type="button" class="btn btn-sm btn-primary" data-dl="${cur.id}">${icon("download", "xs")}Prenesi</button></div></div>`;
+  }
+  /** Iz opozorila o neskladju ugotovi, katere datoteke imajo drugačno (manjšinsko) vrednost. */
+  function outliers(warn, names) {
+    const vals = [...warn.matchAll(/(?<![\d/])\d{1,5}\/\d{1,4}(?![\d/])/g)].map((x) => ({ v: x[0], at: x.index }));
+    if (vals.length < 2) return [];
+    const byVal = new Map();
+    for (const n of names) {
+      const at = warn.indexOf(n); if (at < 0) continue;
+      const next = vals.find((x) => x.at > at); if (!next) continue;
+      if (!byVal.has(next.v)) byVal.set(next.v, []);
+      byVal.get(next.v).push(n);
+    }
+    if (byVal.size !== 2) return [];
+    const [a, b] = [...byVal.values()].sort((x, y) => x.length - y.length);
+    return a.length < b.length ? a : [];
+  }
+  /** Pametni gumbi za naslednji korak (2–3 glede na rezultat) */
+  function nextSteps(m) {
+    const steps = [];
+    const warns = m.warnings || [], outs = (m.outputs || []).filter((o) => outById(o.id));
+    const types = outs.map((o) => (o.model && o.model.type) || "");
+    const conflict = warns.find(isConflict);
+    const mergeable = files.filter((f) => selected(f) && (f.kind === "pdf" || f.kind === "image"));
+    if (conflict && !types.includes("merge") && mergeable.length >= 3) {
+      const names = [...new Set([...(m.sources || []).map((x) => x.name), ...mergeable.map((f) => f.name)])];
+      const odd = outliers(conflict, names);
+      steps.push({ ic: "join_inner", label: "Združi samo ujemajoče datoteke", prompt: odd.length
+        ? `Združi v en PDF samo ujemajoče PDF datoteke in slike. Izloči ${odd.map((n) => "»" + n + "«").join(", ")} zaradi zaznanega neskladja. Ne zavrni operacije – združi ostale in v opozorilu navedi, katera datoteka je bila izločena in zakaj.`
+        : `Združi v en PDF samo ujemajoče PDF datoteke in slike; datoteko z neskladjem izloči (${conflict}). Ne zavrni operacije – združi ostale in v opozorilu navedi, katera datoteka je bila izločena in zakaj.` });
+    }
+    if (conflict) {
+      steps.push({ ic: "table_rows", label: "Izpiši samo neskladja v tabeli", prompt: "Izpiši samo zaznana neskladja v Excel tabelo (podatek, vrednost 1, vir 1, vrednost 2, vir 2)." });
+      steps.push({ ic: "mail", label: "Pripravi dopis stranki za pojasnilo", prompt: "Pripravi Word dopis stranki, v katerem vljudno prosimo za pojasnilo zaznanih neskladij (navedi obe vrednosti in vir)." });
+    }
+    const doc = outs.find((o) => o.model && (o.model.type === "doc" || o.model.type === "docx_update"));
+    if (doc) {
+      if (doc.model.type === "doc" && doc.kind === "docx") steps.push({ ic: "picture_as_pdf", label: "Izvozi v PDF", local: "pdf", out: doc.id });
+      else if (doc.model.type === "docx_update") steps.push({ ic: "picture_as_pdf", label: "Izvozi v PDF", prompt: `Pripravi vsebino dokumenta »${doc.name}« še kot PDF.`, ctx: doc.id });
+      steps.push({ ic: "spellcheck", label: "Preveri slovnico", prompt: `Preveri slovnico, pravopis in podatke v dokumentu »${doc.name}« in naštej predlagane popravke.`, ctx: doc.id });
+    }
+    if (types.includes("merge")) {
+      steps.push({ ic: "drive_file_rename_outline", label: "Preimenuj izvirne datoteke", prompt: "Predlagaj pregledna slovenska imena in mape za izbrane datoteke." });
+      steps.push({ ic: "edit_document", label: "Pripravi ponudbo iz teh dokumentov", prompt: "Pripravi osnutek ponudbe v Wordu iz podatkov v teh dokumentih." });
+    }
+    if (types.includes("rename")) {
+      steps.push({ ic: "picture_as_pdf", label: "Združi v en PDF", prompt: TASKS[2][3] });
+      steps.push({ ic: "table_view", label: "Izvozi povzetek v Excel", prompt: QUICK[5][2] });
+    }
+    if (types.includes("xlsx") && !warns.some(isConflict)) steps.push({ ic: "rule", label: "Preglej napake in neskladja", prompt: TASKS[1][3] });
+    if (!(m.outputs || []).length && !warns.some(isConflict)) {
+      steps.push({ ic: "edit_document", label: "Pripravi osnutek", prompt: TASKS[4][3] });
+      steps.push({ ic: "table_view", label: "Izvozi povzetek v Excel", prompt: QUICK[5][2] });
+    }
+    const seen = new Set();
+    return steps.filter((s) => !seen.has(s.label) && seen.add(s.label)).slice(0, 3);
+  }
+  function sourcesHtml(sources) {
+    if (!sources || !sources.length) return "";
+    const chip = (x) => `<span class="src" title="${esc(x.name)}">${icon("description", "xs")}<span class="src-name">${esc(x.name)}</span></span>`;
+    const head = sources.slice(0, 5), rest = sources.slice(5);
+    const more = rest.length ? `<details class="srcs-more"><summary>+ še ${rest.length}</summary>${rest.map(chip).join("")}</details>` : "";
+    return `<div class="srcs"><span class="muted small">Viri:</span>${head.map(chip).join("")}${more}</div>`;
+  }
+  function renderMsg(m, idx, enter) {
+    const enterCls = enter ? " msg-enter" : "";
+    if (m.role === "user") return `<div class="msg user${enterCls}"><div class="user-row"><button type="button" class="msg-del" data-delmsg="${idx}" title="Izbriši to vprašanje in odgovor" aria-label="Izbriši sporočilo">${icon("delete", "xs")}</button><div class="bubble">${esc(m.text)}</div></div></div>`;
+    if (m.role === "error") return `<div class="msg ai err${enterCls}"><div class="ai-avatar err" aria-hidden="true">${icon("error", "sm")}</div><div class="ai-col"><div class="msg-head">AI Asistent<span class="msg-sp"></span><button type="button" class="msg-del" data-delmsg="${idx}" title="Izbriši to vprašanje in odgovor" aria-label="Izbriši sporočilo">${icon("delete", "xs")}</button></div>${unifiedNoticeBox([m.text], { open: true, hint: "Naslednji korak: preverite priložene datoteke ali poskusite ukaz zapisati nekoliko drugače." })}</div></div>`;
+    const warns = m.warnings || [];
+    const steps = nextSteps(m);
+    return `<div class="msg ai${enterCls}">
+      <div class="ai-avatar" aria-hidden="true">${icon("auto_awesome", "sm")}</div>
+      <div class="ai-col">
+        <div class="msg-head">AI Asistent${m.at ? ` <span class="msg-time">${esc(m.at)}</span>` : ""}<span class="msg-sp"></span><button type="button" class="msg-del" data-delmsg="${idx}" title="Izbriši to vprašanje in odgovor" aria-label="Izbriši sporočilo">${icon("delete", "xs")}</button></div>
+        ${formatReply(m.reply)}
+        ${sourcesHtml(m.sources)}
+        ${unifiedNoticeBox(warns)}
+        ${(m.outputs || []).map(outCard).join("")}
+        ${(m.outputs || []).filter((o) => outById(o.id)).length > 1 ? `<button type="button" class="btn btn-sm btn-ghost" data-zip="${m.outputs.filter((o) => outById(o.id)).map((o) => o.id).join(",")}">${icon("folder_zip", "xs")}Prenesi vse (ZIP)</button>` : ""}
+        ${steps.length ? `<div class="next">${steps.map((s, i) => `<button type="button" class="next-chip" data-next="${idx}:${i}">${icon(s.ic, "xs")}${esc(s.label)}</button>`).join("")}</div>` : ""}
+      </div>
+    </div>`;
+  }
+
+  function isNearBottom() {
+    const el = $("chat");
+    return el.scrollHeight - el.scrollTop - el.clientHeight <= 140;
+  }
+  function updateScrollBtn() {
+    const el = $("chat"), btn = $("scroll-bottom");
+    if (!btn) return;
+    btn.hidden = !chat.length || (el.scrollHeight - el.clientHeight <= 40) || isNearBottom();
+  }
+  function scrollToBottom(force, instant) {
+    if (!force && !isNearBottom()) { updateScrollBtn(); return; }
+    requestAnimationFrame(() => {
+      const anchor = $("chat-anchor");
+      if (anchor) anchor.scrollIntoView({ behavior: instant ? "auto" : "smooth", block: "end" });
+      updateScrollBtn();
+    });
+  }
+  $("chat").addEventListener("scroll", updateScrollBtn, { passive: true });
+  $("scroll-bottom").addEventListener("click", () => scrollToBottom(true, false));
+
+  function msgElement(html) {
+    const d = document.createElement("div");
+    d.innerHTML = html;
+    return d.firstElementChild;
+  }
+  function ensureChatList() {
+    const el = $("chat");
+    let list = el.querySelector(".chat-list");
+    if (!list) {
+      el.innerHTML = `<div class="chat-list"><div class="chat-anchor" id="chat-anchor" aria-hidden="true"></div></div>`;
+      list = el.querySelector(".chat-list");
+    }
+    return list;
+  }
+  function insertBeforeAnchor(node) {
+    const list = ensureChatList();
+    let anchor = $("chat-anchor");
+    if (!anchor) {
+      anchor = document.createElement("div");
+      anchor.className = "chat-anchor"; anchor.id = "chat-anchor"; anchor.setAttribute("aria-hidden", "true");
+      list.appendChild(anchor);
+    }
+    list.insertBefore(node, anchor);
+  }
+
+  function renderChat(opts) {
+    const o = opts || {};
+    const scrollMode = o.scroll || "auto";
+    const wasNear = isNearBottom();
+    const el = $("chat");
+    $("clear-chat").hidden = !chat.length;
+    if (chat.length) el.innerHTML = `<div class="chat-list">${chat.map((m, i) => renderMsg(m, i, false)).join("")}<div class="chat-anchor" id="chat-anchor" aria-hidden="true"></div></div>`;
+    else if (!files.length) el.innerHTML = `<div class="welcome">
+        <h2>Kaj želite narediti z dokumenti?</h2>
+        <p class="muted">Dodajte dokumente, AI asistent jih pregleda in vam pripravi urejene datoteke za prenos.</p>
+        <button type="button" class="big-drop" data-pick="files">
+          ${icon("upload_file")}<b>Povleci mapo, ZIP ali dokumente sem</b>
+          <span class="muted small">ali kliknite za izbiro · PDF, Word (.docx, .doc), Excel, CSV, TXT, e-pošta, slike · do 25 MB</span></button>
+        <button type="button" class="btn btn-ghost btn-sm" data-pick="folder">${icon("create_new_folder", "xs")}Izberi celo mapo</button>
+        ${taskCards(true)}</div>`;
+    else el.innerHTML = `<div class="welcome small-w"><h2>Datoteke so pripravljene</h2><p class="muted">Izberite nalogo ali spodaj napišite svoj ukaz.</p>${taskCards(false)}</div>`;
+    if (scrollMode === "force") scrollToBottom(true, !!o.instant);
+    else if (scrollMode === "auto" && wasNear) scrollToBottom(false, !!o.instant);
+    else updateScrollBtn();
+  }
+  $("chat").addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.task != null) { if (running) return toast("Počakajte, da se trenutni ukaz zaključi.", "schedule"); return ask(TASKS[b.dataset.task][3]); }
+    if (b.dataset.delmsg != null) return deleteMsg(+b.dataset.delmsg);
+    if (b.dataset.open) return openEditor(b.dataset.open);
+    if (b.dataset.dl) return busy(b, () => dlOutput(b.dataset.dl));
+    if (b.dataset.zip) return busy(b, () => getFile(api("/zip?ids=" + b.dataset.zip), "INPRO_rezultati.zip"));
+    if (b.dataset.next) {
+      if (running) return toast("Počakajte, da se trenutni ukaz zaključi.", "schedule");
+      const [mi, si] = b.dataset.next.split(":").map(Number);
+      const s = nextSteps(chat[mi])[si]; if (!s) return;
+      if (s.local === "pdf") return busy(b, async () => { openEditor(s.out); draft.format = "pdf"; draftName = draftName.replace(/\.(docx|pdf)$/i, "") + ".pdf"; await rebuild(draft, draftName); renderEditor(); });
+      if (s.ctx && !running) {
+        const o = outById(s.ctx);
+        if (o) { const r = await fetch(api(`/outputs/${o.id}/to-context`), { method: "POST" }); if (r.ok) await refreshSilent(); }
+      }
+      ask(s.prompt);
+    }
+  });
+
+  /** Izbriše vprašanje skupaj z odgovorom (datoteke in rezultati ostanejo). */
+  function deleteMsg(i) {
+    if (running && i >= chat.length - 2) return toast("Počakajte, da se ukaz zaključi.", "schedule");
+    if (!chat[i]) return;
+    let a = i, b = i;
+    if (chat[i].role === "user") { if (chat[i + 1] && chat[i + 1].role !== "user") b = i + 1; }
+    else if (chat[i - 1] && chat[i - 1].role === "user") a = i - 1;
+    chat.splice(a, b - a + 1); saveChat();
+    if (!chat.length) { live.summary = null; renderLive(); }
+    renderChat({ scroll: "none" }); toast("Sporočilo izbrisano.", "delete");
+  }
+  $("clear-chat").addEventListener("click", () => {
+    if (!chat.length) return;
+    if (running) return toast("Počakajte, da se ukaz zaključi.", "schedule");
+    confirmBox("Izbriši pogovor", "Izbrišem vsa sporočila tega pogovora? Naložene datoteke in rezultati ostanejo.", "Izbriši pogovor", () => {
+      chat = []; saveChat(); live.summary = null; renderLive(); renderChat({ scroll: "none" }); toast("Pogovor izbrisan.", "delete");
+    });
+  });
+
+  // ---------- Stanje obdelave (spodaj v klepetu + miren povzetek po zaključku) ----------
+  const live = { running: false, t0: 0, files: [], cur: null, last: null, wait: null, phase: "", step: 0, totalSteps: 0, summary: null, open: false, filesKey: "" };
+  let liveTimer = null;
+  function summaryText(s) {
+    const readCount = (s.local || 0) + (s.ocr || 0);
+    const modeTag = s.depth === "thorough" ? "Temeljit pregled" : "Hitri pregled";
+    let t = `${modeTag} končan v ${sec(s.seconds * 1000)} s · Pregledano: ${plural(readCount, DAT)}` + (s.skipped ? ` (${s.skipped} preskočeno)` : "");
+    if (ai.mode !== "gemini") return t + " · Osnovni način";
+    const left = Math.ceil(((s.cooldownUntil || 0) - Date.now()) / 1000);
+    return t + (tier === "free" && s.tier === "free" && left > 0 ? ` · Naslednji ukaz čez ${left} s` : " · Pripravljeno");
+  }
+  function pendingStatus() {
+    const now = Date.now();
+    if (live.wait && live.wait.until > now) {
+      const s = Math.ceil((live.wait.until - now) / 1000);
+      return { ic: "hourglass_top", wait: true, text: live.wait.next === "pripravo odgovora"
+        ? `Varčni način: kratek premor (${s} s) pred pripravo odgovora …`
+        : live.wait.next === "navzkrižno primerjavo dokumentov"
+          ? `Varčni način: kratek premor (${s} s) pred navzkrižno primerjavo …`
+          : `Varčni način: kratek premor (${s} s) pred pregledom naslednje datoteke …` };
+    }
+    const c = live.cur;
+    if (c) {
+      const pfx = live.totalSteps === 3 ? "1/3 " : "";
+      return { ic: "progress_activity", wait: false, text: `${pfx}Berem datoteko ${c.idx}/${c.total}: ${c.name} …` };
+    }
+    if (live.phase) return { ic: "progress_activity", wait: false, text: live.phase };
+    if (live.last) return { ic: "progress_activity", wait: false, text: `Prebrana datoteka ${live.last.idx}/${live.last.total}: ${live.last.name}` };
+    return { ic: "progress_activity", wait: false, text: live.totalSteps === 3 ? "1/3 Berem priložene dokumente …" : "Pregledujem priložene datoteke …" };
+  }
+  function liveText() {
+    if (live.running) return null; // med obdelavo se stanje kaže neposredno na dnu klepeta
+    return live.summary ? { ic: "task_alt", cls: "ok", text: summaryText(live.summary) } : null;
+  }
+  function fileStateHtml(f) {
+    const now = Date.now();
+    if (f.state === "done") return `<span class="ls ls-ok">✓ Pregledano</span>`;
+    if (f.state === "reading") return `<span class="ls ls-run">${icon("progress_activity", "xs spin")} Pregledujem … ${Math.floor((now - f.t0) / 1000)} s</span>`;
+    if (f.state === "skip") return `<span class="ls ls-mute">– Preskočeno${f.note ? ": " + esc(f.note) : ""}</span>`;
+    return `<span class="ls ls-wait">◷ Čaka</span>`;
+  }
+  function renderPending() {
+    const box = $("pending-msg");
+    if (!box) return;
+    const now = Date.now();
+    const timer = $("pending-timer");
+    if (timer) timer.textContent = `${Math.floor((now - live.t0) / 1000)} s`;
+    const stepsEl = $("pending-steps");
+    if (stepsEl) {
+      if (live.totalSteps === 3) {
+        const labels = ["1. Branje", "2. Primerjava in neskladja", "3. Priprava odgovora"];
+        const curStep = Math.max(1, Math.min(3, live.step || 1));
+        stepsEl.hidden = false;
+        stepsEl.innerHTML = labels.map((lbl, idx) => {
+          const n = idx + 1;
+          const cls = n < curStep ? "done" : n === curStep ? "active" : "";
+          return `<span class="step-pill ${cls}">${n < curStep ? icon("check", "xs") : ""}${esc(lbl)}</span>`;
+        }).join("");
+      } else {
+        stepsEl.hidden = true;
+      }
+    }
+    const st = pendingStatus();
+    const stEl = $("pending-status");
+    if (stEl) {
+      stEl.className = "pending-status" + (st.wait ? " wait" : "");
+      stEl.innerHTML = `<span class="status-pulse" aria-hidden="true"></span><span>${esc(st.text)}</span>`;
+    }
+    const fw = $("pending-files-wrap");
+    if (fw) {
+      fw.hidden = !live.files.length;
+      if (live.files.length) {
+        const done = live.files.filter((f) => f.state === "done" || f.state === "skip").length;
+        const sumEl = $("pending-files-summary");
+        if (sumEl) sumEl.textContent = `Datoteke v obdelavi (${done}/${live.files.length})`;
+        const listEl = $("pending-files");
+        if (listEl) listEl.innerHTML = live.files.map((f) => `<div class="pending-row"><span class="live-name" title="${esc(f.name)}">${esc(f.name)}</span>${fileStateHtml(f)}</div>`).join("");
+      }
+    }
+  }
+  function renderLive() {
+    renderPending();
+    const box = $("live"), t = liveText();
+    if (!t) { box.hidden = true; return; }
+    box.hidden = false;
+    $("live-line").className = "live-line " + t.cls;
+    $("live-line").setAttribute("aria-expanded", String(live.open));
+    $("live-line").innerHTML = `${icon(t.ic, "xs")}<span>${esc(t.text)}</span>${live.files.length ? icon(live.open ? "expand_more" : "expand_less", "xs live-caret") : ""}`;
+    const list = $("live-list");
+    list.hidden = !live.open || !live.files.length;
+    if (!list.hidden) list.innerHTML = live.files.map((f) => `<div class="live-row"><span class="live-name" title="${esc(f.name)}">${esc(f.name)}</span>${fileStateHtml(f)}</div>`).join("");
+  }
+  $("live-line").addEventListener("click", () => { live.open = !live.open; renderLive(); });
+  function tick() {
+    renderLive();
+    const cooling = live.summary && live.summary.cooldownUntil > Date.now() && tier === "free" && ai.mode === "gemini";
+    if (!live.running && !cooling) { clearInterval(liveTimer); liveTimer = null; renderLive(); }
+  }
+  function startTicker() { if (!liveTimer) liveTimer = setInterval(tick, 250); }
+  function onEvent(ev) {
+    const wasNear = isNearBottom();
+    if (ev.t === "files") live.files = ev.list.map((x) => ({ ...x, state: "queued" }));
+    else if (ev.t === "file") {
+      const f = live.files.find((x) => x.id === ev.id) || {};
+      Object.assign(f, ev);
+      if (ev.state === "reading") { f.t0 = Date.now(); live.cur = f; live.wait = null; }
+      else { if (live.cur && live.cur.id === ev.id) live.cur = null; if (ev.state === "done") live.last = f; }
+    } else if (ev.t === "wait") { live.wait = { until: Date.now() + ev.seconds * 1000, next: ev.next }; live.cur = null; }
+    else if (ev.t === "phase") {
+      if (ev.step) live.step = ev.step;
+      if (ev.totalSteps) live.totalSteps = ev.totalSteps;
+      if (ev.text) { live.phase = ev.text; live.wait = null; live.cur = null; }
+    }
+    renderPending();
+    if (wasNear) scrollToBottom(true, false);
+    else updateScrollBtn();
+  }
+
+  // ---------- Pošiljanje ukaza ----------
+  const autoGrow = () => { const t = $("prompt"); t.style.height = "auto"; t.style.height = Math.min(160, t.scrollHeight) + "px"; };
+  $("prompt").addEventListener("input", autoGrow);
+  $("composer").addEventListener("submit", (e) => { e.preventDefault(); send($("prompt").value); });
+  $("prompt").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send($("prompt").value); } });
+
+  async function send(text) {
+    text = String(text || "").trim();
+    if (!text || running) return;
+    if (!files.length) { toast("Najprej dodajte datoteke.", "info"); return; }
+    const sel = selFiles();
+    if (!sel.length) { toast("Vključite vsaj eno datoteko (klik na oznako datoteke nad vnosnim poljem).", "info"); return; }
+    tier = INPRO.tier(); depth = INPRO.depth(); live.tier = tier;
+    running = true; $("send").disabled = true; $("prompt").value = ""; autoGrow();
+    const history = chat.filter((m) => m.role !== "error").slice(-6).map((m) => ({ role: m.role === "user" ? "user" : "assistant", text: m.role === "user" ? m.text : m.reply }));
+    chat.push({ role: "user", text }); saveChat();
+    $("clear-chat").hidden = false;
+    insertBeforeAnchor(msgElement(renderMsg({ role: "user", text }, chat.length - 1, true)));
+    const initStatus = depth === "thorough" ? "1/3 Berem priložene dokumente …" : "Pregledujem priložene datoteke …";
+    const pendingEl = msgElement(`<div class="msg ai msg-pending msg-enter" id="pending-msg" aria-live="polite">
+      <div class="ai-avatar" aria-hidden="true">${icon("auto_awesome", "sm")}</div>
+      <div class="ai-col">
+        <div class="msg-head pending-head">AI Asistent<span class="pending-timer" id="pending-timer">0 s</span></div>
+        <div class="step-pills" id="pending-steps" ${depth === "thorough" ? "" : "hidden"}></div>
+        <div class="pending-status" id="pending-status"><span class="status-pulse" aria-hidden="true"></span><span>${initStatus}</span></div>
+        <details class="pending-files-wrap" id="pending-files-wrap" hidden>
+          <summary id="pending-files-summary">Datoteke v obdelavi</summary>
+          <div class="pending-files" id="pending-files"></div>
+        </details>
+      </div>
+    </div>`);
+    insertBeforeAnchor(pendingEl);
+    Object.assign(live, {
+      running: true, t0: Date.now(), files: [], cur: null, last: null, wait: null,
+      phase: initStatus, step: depth === "thorough" ? 1 : 0, totalSteps: depth === "thorough" ? 3 : 0, summary: null,
+    });
+    startTicker(); renderLive();
+    scrollToBottom(true, false);
+    let message = null, error = null;
+    try {
+      const res = await fetch(api("/run"), { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: text, selected: sel.map((f) => f.id), templates: Object.keys(prefs.tpl), history, tier, depth }) });
+      if (!res.ok) throw new Error(await errorOf(res));
+      const reader = res.body.getReader(), dec = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line) continue;
+          const ev = JSON.parse(line);
+          if (ev.t === "done") message = ev.message;
+          else if (ev.t === "error") error = friendlyError(ev.error);
+          else onEvent(ev);
+        }
+      }
+      if (!message && !error) error = "Povezava s strežnikom je bila prekinjena. Poskusite znova.";
+    } catch (e) { error = friendlyError(e.message); }
+    live.running = false; running = false; $("send").disabled = false;
+    const shouldScroll = isNearBottom();
+    const finalMsg = message ? Object.assign(message, { at: new Date().toLocaleTimeString("sl-SI", { hour: "2-digit", minute: "2-digit" }) }) : { role: "error", text: error };
+    if (message && Array.isArray(message.outputs)) mergeOutputs(message.outputs);
+    chat.push(finalMsg);
+    saveChat();
+    const curPending = $("pending-msg");
+    const finalEl = msgElement(renderMsg(finalMsg, chat.length - 1, true));
+    if (curPending && curPending.parentNode) curPending.replaceWith(finalEl);
+    else insertBeforeAnchor(finalEl);
+    if (message) {
+      live.summary = message.stats;
+      await refreshSilent();
+      renderResults();
+      if (panelOpen && message.outputs.length) openEditor(message.outputs[message.outputs.length - 1].id);
+    } else {
+      live.summary = null;
+    }
+    startTicker(); renderLive();
+    if (shouldScroll) scrollToBottom(true, false);
+    else updateScrollBtn();
+  }
+
+  // ================= Desni panel: rezultati in urejanje =================
+  let panelOpen = false, panelFull = false;
+  function setPanel(open, full) {
+    panelOpen = open; panelFull = open && !!full;
+    $("page").classList.toggle("with-panel", panelOpen);
+    $("page").classList.toggle("panel-full", panelFull);
+    $("panel-full").innerHTML = icon(panelFull ? "close_fullscreen" : "open_in_full", "sm");
+    $("panel-full").title = panelFull ? "Zmanjšaj" : "Čez cel zaslon";
+    renderHead();
+  }
+  $("panel-close").addEventListener("click", () => { if (dirty && !confirm("Zavržem neshranjene spremembe?")) return; dirty = false; setPanel(false); });
+  $("panel-full").addEventListener("click", () => setPanel(true, !panelFull));
+  $("open-results").addEventListener("click", () => { current = null; renderResults(); setPanel(true); });
+
+  let current = null, draft = null, dirty = false, draftName = "";
+  async function getFile(url, fallback) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(r.status === 404 ? "Rezultat ni več na voljo (začasne datoteke se po 24 urah izbrišejo)." : await errorOf(r));
+      const cd = r.headers.get("Content-Disposition") || "";
+      const m = cd.match(/filename\*=UTF-8''([^;]+)/);
+      const name = m ? decodeURIComponent(m[1]) : fallback;
+      download(await r.blob(), name); toast(`Datoteka »${name}« je pripravljena in prenesena.`, "download");
+    } catch (e) { toast(friendlyError(e.message), "error"); }
+  }
+  const dlOutput = (id) => { const o = outById(id); return getFile(api(`/outputs/${id}?dl=1`), o ? o.name : "rezultat"); };
+  /** Odstrani rezultate samo iz začasne mape seje (data/assistant-tmp/<seja>/out). */
+  async function removeOutputs(ids, all) {
+    try {
+      if (all) { const r = await fetch(api("/outputs"), { method: "DELETE" }); if (!r.ok) throw new Error(await errorOf(r)); }
+      else for (const id of ids) { const r = await fetch(api("/outputs/" + id), { method: "DELETE" }); if (!r.ok && r.status !== 404) throw new Error(await errorOf(r)); }
+    } catch (e) { return toast("Odstranitev ni uspela: " + e.message, "error"); }
+    const set = new Set(ids);
+    outputs = all ? [] : outputs.filter((o) => !set.has(o.id));
+    if (current && !outById(current)) { current = null; draft = null; dirty = false; }
+    renderResults(); renderHead(); renderChat({ scroll: "none" });
+    if (!outputs.length) setPanel(false);
+    toast(all ? "Vsi rezultati so odstranjeni." : ids.length === 1 ? "Rezultat odstranjen." : `Odstranjeno: ${ids.length} različic.`, "delete");
+  }
+  $("clear-results").addEventListener("click", () => {
+    if (!outputs.length) return;
+    const go = () => removeOutputs(outputs.map((o) => o.id), true);
+    outputs.length > 1 ? confirmBox("Počisti rezultate", `Odstranim vse rezultate tega pogovora (${outputs.length} datotek z različicami)? Datoteke, ki ste jih shranili v projekt, ostanejo.`, "Počisti rezultate", go) : go();
+  });
+  $("zip-all").addEventListener("click", (e) => busy(e.currentTarget, () => getFile(api("/zip"), "INPRO_rezultati.zip")));
+
+  function groups() {
+    const map = new Map();
+    for (const o of outputs) { if (!map.has(o.group)) map.set(o.group, []); map.get(o.group).push(o); }
+    return [...map.values()].map((l) => l.sort((a, b) => b.version - a.version)).sort((a, b) => (b[0].created > a[0].created ? 1 : -1));
+  }
+  function renderResults() {
+    $("zip-all").hidden = !outputs.length; $("clear-results").hidden = !outputs.length;
+    if (current && outById(current)) return renderEditor();
+    current = null;
+    $("panel-title").textContent = "Rezultati";
+    const g = groups();
+    $("results").innerHTML = g.length ? g.map((l) => {
+      const o = l[0];
+      return `<div class="res-item">
+        <div class="res-top">${icon(OUT_IC[o.kind] || "draft", "sm out-ic")}
+          <div class="out-main"><div class="out-name">${esc(o.name)}</div>
+          <div class="muted small">Različica ${o.version} · ${new Date(o.created).toLocaleString("sl-SI", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })} · ${fmtSize(o.size)}</div></div></div>
+        <div class="res-btns"><button type="button" class="btn btn-sm" data-open="${o.id}">${icon("edit", "xs")}Predogled / Uredi</button>
+          <button type="button" class="btn btn-sm btn-primary" data-dl="${o.id}">${icon("download", "xs")}Prenesi</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon res-rm" data-rmgroup="${o.group}" title="Odstrani rezultat${l.length > 1 ? " (vse različice)" : ""}" aria-label="Odstrani rezultat ${esc(o.name)}">${icon("delete", "xs")}</button></div>
+        ${l.length > 1 ? `<details class="res-old"><summary class="small">Prejšnje različice (${l.length - 1})</summary>${l.slice(1).map((x) =>
+          `<div class="res-ver small"><span>v${x.version} · ${fmtSize(x.size)}</span><button type="button" class="btn btn-ghost btn-sm" data-open="${x.id}">Odpri</button><button type="button" class="btn btn-ghost btn-sm" data-dl="${x.id}" aria-label="Prenesi v${x.version}">${icon("download", "xs")}</button><button type="button" class="btn btn-ghost btn-sm res-rm" data-rmout="${x.id}" title="Odstrani to različico" aria-label="Odstrani različico v${x.version}">${icon("delete", "xs")}</button></div>`).join("")}</details>` : ""}
+      </div>`;
+    }).join("") : `<div class="empty small">${icon("inventory_2")}<p>Tukaj se bodo pojavile nove datoteke.</p></div>`;
+  }
+
+  function openEditor(id) {
+    const o = outById(id); if (!o) { toast("Rezultat ni več na voljo.", "error"); return; }
+    current = id; draft = JSON.parse(JSON.stringify(o.model)); dirty = false; draftName = o.name;
+    renderEditor(); if (!panelOpen) setPanel(true);
+  }
+  const markDirty = () => { dirty = true; const b = $("ed-dirty"); if (b) b.hidden = false; };
+
+  async function rebuild(model, name) {
+    const o = outById(current);
+    const r = await fetch(api(`/outputs/${current}/rebuild`), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, name: name || o.name }) });
+    if (!r.ok) throw new Error(await errorOf(r));
+    const j = await r.json();
+    await refreshSilent();
+    current = j.output.id; draft = JSON.parse(JSON.stringify(j.output.model)); dirty = false; draftName = j.output.name;
+    if (j.warnings && j.warnings.length) toast(j.warnings.join(" "), "warning");
+    else toast(j.output.version > 1 ? `Shranjeno kot nova različica v${j.output.version}.` : `Ustvarjena nova datoteka: ${j.output.name}`);
+    return j.output;
+  }
+  async function refreshSilent() {
+    try {
+      const r = await fetch(api());
+      if (r.ok) {
+        const s = await r.json();
+        files = s.files || []; outputs = s.outputs || [];
+        sessionLoaded = true;
+        markLibrary();
+      }
+    } catch (e) { /* ohrani trenutno stanje v pomnilniku */ }
+    renderFiles(); renderHead();
+  }
+  async function ensureSaved() {
+    if (!dirty) return outById(current);
+    const o = await rebuild(draft, draftName);
+    renderEditor();
+    return o;
+  }
+  const busy = async (btn, fn) => {
+    const html = btn.innerHTML; btn.disabled = true; btn.innerHTML = icon("progress_activity", "xs spin") + "Delam …";
+    try { await fn(); } catch (e) { toast(e.message, "error"); } finally { if (btn.isConnected) { btn.disabled = false; btn.innerHTML = html; } }
+  };
+
+  function parsePages(s) {
+    s = String(s || "").trim(); if (!s || /^vse$/i.test(s)) return null;
+    const out = [];
+    for (const part of s.split(/[,;\s]+/)) {
+      const m = /^(\d+)(?:-(\d+))?$/.exec(part); if (!m) continue;
+      const a = +m[1], b = m[2] ? +m[2] : a;
+      for (let i = a; i <= Math.min(b, a + 999); i++) out.push(i);
+    }
+    return out.length ? out : null;
+  }
+  const pagesText = (p) => (p && p.length ? p.join(", ") : "");
+  const eurIn = (v) => v == null || v === "" ? "" : String(v).replace(".", ",");
+  const numOf = (s) => { const n = INPRO_PRICE.parsePrice(s, { negative: true }); return Number.isNaN(n) ? null : n; };
+  const totalsHtml = (items) => {
+    const net = items.reduce((s, it) => s + (it.price != null ? Math.round(it.price * 100) : 0), 0), vat = Math.round(net * 0.22);
+    return `<div><span>Skupaj brez DDV</span><b>${INPRO.eur(net / 100)}</b></div><div><span>DDV 22 %</span><b>${INPRO.eur(vat / 100)}</b></div><div><span>Skupaj z DDV</span><b>${INPRO.eur((net + vat) / 100)}</b></div>`;
+  };
+
+  function editorBody(o, m) {
+    if (m.type === "rename") return `
+      <p class="small muted">Popravite nova imena ali mape (mapa/ime). Končnica se ohrani samodejno.</p>
+      <div class="lbl">Izvirno ime → Novo ime / mapa</div>
+      <div class="ren-list">${m.entries.map((e, i) => `<div class="ren-row">
+        <div class="ren-from" title="${esc(e.from)}">${icon("subdirectory_arrow_right", "xs")}${esc(e.from.split("/").pop())}</div>
+        <div class="ren-to"><input class="input input-sm" data-ren="${i}" value="${esc(e.to)}" aria-label="Novo ime za ${esc(e.from)}">
+        <button type="button" class="btn btn-ghost btn-sm btn-icon" data-part="${i}" title="Prenesi datoteko" aria-label="Prenesi datoteko">${icon("download", "xs")}</button></div></div>`).join("")}</div>
+      <div class="ed-btns"><button type="button" class="btn btn-sm" id="ed-save">${icon("save", "xs")}Shrani spremembe</button>
+        <button type="button" class="btn btn-sm btn-primary" id="ed-dl">${icon("folder_zip", "xs")}Prenesi urejen ZIP</button></div>`;
+    if (m.type === "merge") return `
+      <div class="pv-sec"><div class="lbl">Predogled PDF <span class="muted small">· ${o.pages || "—"} strani</span></div>
+        <iframe class="pv-frame big" src="${api("/outputs/" + o.id)}#navpanes=0&view=FitH" title="Predogled ${esc(o.name)}"></iframe></div>
+      <div class="ed-btns"><button type="button" class="btn btn-sm btn-primary" id="ed-dl">${icon("download", "xs")}Prenesi PDF</button></div>
+      <details class="ed-sec" ${dirty ? "open" : ""}><summary>${icon("reorder", "xs")}Uredi vrstni red in strani (${plural(m.parts.length, DAT)})</summary>
+        <div class="small muted" style="margin:6px 0">Vrstni red spremenite s puščicami, strani vpišite npr. »1, 3-5« (prazno = vse).</div>
+        ${m.parts.map((p, i) => `<div class="order-row"><span class="mono small">${i + 1}.</span><span class="out-name small" title="${esc(p.name)}">${esc(p.name)}</span>
+          <input class="input input-sm pages-in" data-pages="${i}" value="${esc(pagesText(p.pages))}" placeholder="vse" aria-label="Strani iz ${esc(p.name)}">
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" data-up="${i}" ${i ? "" : "disabled"} aria-label="Gor">${icon("arrow_upward", "xs")}</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" data-down="${i}" ${i < m.parts.length - 1 ? "" : "disabled"} aria-label="Dol">${icon("arrow_downward", "xs")}</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" data-del="${i}" ${m.parts.length > 1 ? "" : "disabled"} aria-label="Odstrani">${icon("close", "xs")}</button></div>`).join("")}
+        <div class="ed-btns"><button type="button" class="btn btn-sm" id="ed-save">${icon("sync", "xs")}Ponovno združi</button></div>
+      </details>`;
+    if (m.type === "doc") {
+      const d = m.doc, items = d.items || [];
+      return `${o.kind === "pdf" ? `<div class="pv-sec"><div class="lbl">Predogled PDF</div><iframe class="pv-frame big" src="${api("/outputs/" + o.id)}#navpanes=0&view=FitH" title="Predogled"></iframe></div>` : `<details class="pv-det"><summary class="small">Predogled besedila</summary><pre class="pv-text sm" id="ed-text">Nalagam …</pre></details>`}
+      <details class="ed-sec" ${o.kind === "pdf" && !dirty ? "" : "open"}><summary>${icon("edit_note", "xs")}Uredi vsebino, podatke in cene</summary>
+      <label class="lbl">Naslov<input class="input input-sm" data-k="title" value="${esc(d.title)}"></label>
+      <div class="lbl">Podatki projekta</div>
+      ${d.rows.map((r, i) => `<div class="kv"><input class="input input-sm" data-row="${i}" data-rk="label" value="${esc(r.label)}" aria-label="Oznaka"><input class="input input-sm ${r.value ? "" : "invalid"}" data-row="${i}" data-rk="value" value="${esc(r.value)}" placeholder="manjka" aria-label="Vrednost ${esc(r.label)}"></div>`).join("")}
+      <button type="button" class="btn btn-ghost btn-sm" id="add-row">${icon("add", "xs")}Dodaj podatek</button>
+      <label class="lbl">Besedilo<textarea class="textarea" rows="4" data-k="paragraphs">${esc((d.paragraphs || []).join("\n\n"))}</textarea></label>
+      <div class="lbl">Postavke <span class="muted small">(AI cen ne ugiba – vpišite jih sami)</span></div>
+      ${items.map((it, i) => `<div class="kv item"><input class="input input-sm" data-item="${i}" data-ik="text" value="${esc(it.text)}" aria-label="Postavka"><input class="input input-sm mono price ${it.price == null ? "invalid" : ""}" data-item="${i}" data-ik="price" value="${esc(eurIn(it.price))}" placeholder="cena €" aria-label="Cena"><button type="button" class="btn btn-ghost btn-sm btn-icon" data-rmitem="${i}" aria-label="Odstrani postavko">${icon("close", "xs")}</button></div>`).join("")}
+      <button type="button" class="btn btn-ghost btn-sm" id="add-item">${icon("add", "xs")}Dodaj postavko</button>
+      ${items.length ? `<div class="ed-tot small" id="ed-totals">${totalsHtml(items)}</div>` : ""}
+      </details>
+      <div class="ed-btns"><button type="button" class="btn btn-sm" data-fmt="docx">${icon("article", "xs")}Ustvari Word (.docx)</button>
+        <button type="button" class="btn btn-sm" data-fmt="pdf">${icon("picture_as_pdf", "xs")}Ustvari PDF</button>
+        <button type="button" class="btn btn-sm btn-primary" id="ed-dl">${icon("download", "xs")}Prenesi</button></div>`;
+    }
+    if (m.type === "docx_update") return `
+      <div class="small muted">Predloga: <b>${esc(m.templateName)}</b> – oblika, logotip, glava in noga ostanejo.</div>
+      <div class="pv-sec"><div class="lbl">Predogled besedila</div><pre class="pv-text big" id="ed-text">Nalagam …</pre></div>
+      <details class="ed-sec" ${dirty ? "open" : ""}><summary>${icon("find_replace", "xs")}Uredi zamenjave (${m.replacements.length})</summary>
+      ${m.replacements.map((r, i) => `<div class="kv item"><input class="input input-sm mono" data-rep="${i}" data-rk="find" value="${esc(r.find)}" aria-label="Najdi"><input class="input input-sm" data-rep="${i}" data-rk="replace" value="${esc(r.replace)}" aria-label="Zamenjaj z"><button type="button" class="btn btn-ghost btn-sm btn-icon" data-rmrep="${i}" aria-label="Odstrani">${icon("close", "xs")}</button></div>`).join("")}
+      <button type="button" class="btn btn-ghost btn-sm" id="add-rep">${icon("add", "xs")}Dodaj zamenjavo</button>
+      <div class="ed-btns"><button type="button" class="btn btn-sm" id="ed-save">${icon("sync", "xs")}Ponovno ustvari .docx</button></div>
+      </details>
+      <div class="ed-btns"><button type="button" class="btn btn-sm btn-primary" id="ed-dl">${icon("download", "xs")}Prenesi Word</button></div>`;
+    if (m.type === "xlsx") {
+      const cols = m.sheet.columns;
+      return `<div class="ed-table xl"><table class="table compact"><thead><tr>${cols.map((c, j) => `<th><input class="input input-sm" data-hdr="${j}" value="${esc(c.header)}" aria-label="Stolpec ${j + 1}"></th>`).join("")}<th></th></tr></thead><tbody>
+        ${m.sheet.rows.map((r, i) => `<tr>${cols.map((c, j) => `<td><input class="input input-sm ${c.type === "number" || c.type === "eur" ? "mono" : ""}" data-cell="${i}:${j}" value="${esc(r[j] == null ? "" : r[j])}" aria-label="Celica ${i + 1}/${j + 1}"></td>`).join("")}
+        <td><button type="button" class="btn btn-ghost btn-sm btn-icon" data-rmrow="${i}" aria-label="Odstrani vrstico">${icon("close", "xs")}</button></td></tr>`).join("")}
+        </tbody></table></div>
+      <button type="button" class="btn btn-ghost btn-sm" id="add-xrow">${icon("add", "xs")}Dodaj vrstico</button>
+      <div class="ed-btns"><button type="button" class="btn btn-sm" id="ed-save">${icon("save", "xs")}Shrani različico</button>
+        <button type="button" class="btn btn-sm btn-primary" id="ed-dl">${icon("download", "xs")}Prenesi Excel (.xlsx)</button></div>`;
+    }
+    return "";
+  }
+
+  function renderEditor() {
+    const o = outById(current);
+    if (!o) { current = null; return renderResults(); }
+    $("panel-title").textContent = "Predogled in urejanje";
+    $("results").innerHTML = `<div class="editor">
+      <div class="ed-top">
+        <button type="button" class="btn btn-ghost btn-sm" id="ed-back">${icon("arrow_back", "xs")}Vsi rezultati</button>
+        <span id="ed-dirty" class="badge warn" ${dirty ? "" : "hidden"}>neshranjene spremembe</span>
+        <button type="button" class="btn btn-ghost btn-sm btn-icon res-rm" id="ed-rm" title="Odstrani to različico" aria-label="Odstrani to različico">${icon("delete", "xs")}</button></div>
+      <div class="res-top">${icon(OUT_IC[o.kind] || "draft", "sm out-ic")}<div class="out-main">
+        <input class="input input-sm out-name-in" id="ed-name" value="${esc(draftName)}" aria-label="Ime datoteke">
+        <div class="muted small">Različica ${o.version} · ${fmtSize(o.size)}${o.pages ? ` · ${o.pages} str.` : ""}</div></div></div>
+      ${editorBody(o, draft)}
+      <div class="ed-foot"><button type="button" class="btn btn-ghost btn-sm" id="ed-ctx" title="Rezultat dodaj med datoteke za nadaljnje ukaze">${icon("add_to_photos", "xs")}Dodaj v kontekst</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="ed-proj">${icon("drive_folder_upload", "xs")}Shrani v projekt</button></div>
+    </div>`;
+    const tx = $("ed-text");
+    if (tx) fetch(api(`/outputs/${o.id}/text`)).then((r) => r.json()).then((j) => { tx.textContent = j.text || "(prazno)"; }).catch(() => { tx.textContent = "(predogled ni na voljo)"; });
+  }
+
+  const R = $("results");
+  R.addEventListener("input", (e) => {
+    const t = e.target, m = draft; if (!m) return;
+    if (t.id === "ed-name") { draftName = t.value; return; }
+    if (t.dataset.ren != null) m.entries[+t.dataset.ren].to = t.value;
+    else if (t.dataset.pages != null) m.parts[+t.dataset.pages].pages = parsePages(t.value);
+    else if (t.dataset.k === "title") m.doc.title = t.value;
+    else if (t.dataset.k === "paragraphs") m.doc.paragraphs = t.value.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+    else if (t.dataset.row != null) { m.doc.rows[+t.dataset.row][t.dataset.rk] = t.value; t.classList.toggle("invalid", t.dataset.rk === "value" && !t.value.trim()); }
+    else if (t.dataset.item != null) {
+      const it = m.doc.items[+t.dataset.item];
+      if (t.dataset.ik === "price") { it.price = numOf(t.value); t.classList.toggle("invalid", it.price == null); const el = $("ed-totals"); if (el) el.innerHTML = totalsHtml(m.doc.items); } else it.text = t.value;
+    } else if (t.dataset.rep != null) m.replacements[+t.dataset.rep][t.dataset.rk] = t.value;
+    else if (t.dataset.hdr != null) m.sheet.columns[+t.dataset.hdr].header = t.value;
+    else if (t.dataset.cell) { const [i, j] = t.dataset.cell.split(":").map(Number); m.sheet.rows[i][j] = t.value; }
+    else return;
+    markDirty();
+  });
+  R.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const m = draft;
+    if (b.dataset.open) return openEditor(b.dataset.open);
+    if (b.dataset.dl) return dlOutput(b.dataset.dl);
+    if (b.dataset.rmout) {
+      const o = outById(b.dataset.rmout);
+      if (o) confirmBox("Izbriši rezultat", `Izbrišem rezultat »<b>${esc(o.name)}</b>« (v${o.version}) iz te seje? Datoteke, shranjene v projekt, ostanejo.`, "Izbriši", () => removeOutputs([o.id]));
+      return;
+    }
+    if (b.dataset.rmgroup) {
+      const list = outputs.filter((o) => o.group === b.dataset.rmgroup);
+      const ids = list.map((o) => o.id);
+      const name = (list[0] && list[0].name) || "rezultat";
+      return confirmBox("Izbriši rezultat", ids.length > 1
+        ? `Izbrišem rezultat »<b>${esc(name)}</b>« z vsemi ${ids.length} različicami iz te seje?`
+        : `Izbrišem rezultat »<b>${esc(name)}</b>« iz te seje?`, "Izbriši", () => removeOutputs(ids));
+    }
+    if (b.id === "ed-rm") {
+      const o = outById(current);
+      if (o) confirmBox("Izbriši rezultat", `Izbrišem rezultat »<b>${esc(o.name)}</b>« (v${o.version}) iz te seje?`, "Izbriši", () => removeOutputs([o.id]));
+      return;
+    }
+    if (b.id === "ed-back") { if (dirty && !confirm("Zavržem neshranjene spremembe?")) return; current = null; draft = null; dirty = false; return renderResults(); }
+    const structural = (fn) => { fn(); markDirty(); renderEditor(); };
+    if (b.dataset.up != null) return structural(() => { const i = +b.dataset.up; [m.parts[i - 1], m.parts[i]] = [m.parts[i], m.parts[i - 1]]; });
+    if (b.dataset.down != null) return structural(() => { const i = +b.dataset.down; [m.parts[i + 1], m.parts[i]] = [m.parts[i], m.parts[i + 1]]; });
+    if (b.dataset.del != null) return structural(() => m.parts.splice(+b.dataset.del, 1));
+    if (b.id === "add-row") return structural(() => m.doc.rows.push({ label: "Nov podatek", value: "" }));
+    if (b.id === "add-item") return structural(() => { m.doc.items = m.doc.items || []; m.doc.items.push({ text: "", price: null }); });
+    if (b.dataset.rmitem != null) return structural(() => m.doc.items.splice(+b.dataset.rmitem, 1));
+    if (b.id === "add-rep") return structural(() => m.replacements.push({ find: "", replace: "" }));
+    if (b.dataset.rmrep != null) return structural(() => m.replacements.splice(+b.dataset.rmrep, 1));
+    if (b.id === "add-xrow") return structural(() => m.sheet.rows.push(m.sheet.columns.map(() => "")));
+    if (b.dataset.rmrow != null) return structural(() => m.sheet.rows.splice(+b.dataset.rmrow, 1));
+    if (b.id === "ed-save") return busy(b, async () => { await rebuild(draft, draftName); renderEditor(); });
+    if (b.dataset.fmt) return busy(b, async () => {
+      const fmt = b.dataset.fmt;
+      draft.format = fmt;
+      draftName = draftName.replace(/\.(docx|pdf)$/i, "") + "." + fmt;
+      await rebuild(draft, draftName); renderEditor();
+    });
+    if (b.id === "ed-dl") return busy(b, async () => { const o = await ensureSaved(); if (o) await getFile(api(`/outputs/${o.id}?dl=1`), o.name); });
+    if (b.dataset.part != null) return busy(b, async () => { const o = await ensureSaved(); if (o) await getFile(api(`/outputs/${o.id}/part/${b.dataset.part}`), "datoteka"); });
+    if (b.id === "ed-ctx") return busy(b, async () => {
+      const o = await ensureSaved();
+      const r = await fetch(api(`/outputs/${o.id}/to-context`), { method: "POST" });
+      if (!r.ok) throw new Error(await errorOf(r));
+      const j = await r.json(); await refreshSilent();
+      toast(`Dodano v kontekst: ${plural(j.files.length, DAT)} (mapa »Rezultati«).`);
+    });
+    if (b.id === "ed-proj") return saveToProject();
+  });
+
+  function saveToProject() {
+    if (!state.projects.length) { toast("Najprej ustvarite projekt (zavihek Projekti).", "info"); return; }
+    const orderedProjects = [...state.projects.filter((p) => !INPRO.isArchived(p)), ...state.projects.filter((p) => INPRO.isArchived(p))];
+    const d = modal({ title: "Shrani v projekt", body: `<label class="lbl">Projekt<select class="select" id="sp-proj">${orderedProjects.map((p) => `<option value="${p.id}">${esc(p.name)} (${esc(p.id)})${INPRO.isArchived(p) ? " – arhivirano" : ""}</option>`).join("")}</select></label>
+      <p class="small muted" style="margin-top:8px">Datoteka se doda med Dokumente izbranega projekta.</p>`,
+      actions: `<button class="btn" data-close>Prekliči</button><button class="btn btn-primary" id="sp-ok">${icon("save", "sm")}Shrani</button>` });
+    d.el.querySelector("#sp-ok").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+      const pid = d.el.querySelector("#sp-proj").value;
+      const o = await ensureSaved();
+      const r = await fetch(api(`/outputs/${o.id}/save`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: pid }),
+      });
+      if (!r.ok) throw new Error(await errorOf(r));
+      const j = await r.json();
+      for (const meta of j.files) {
+        state.documents.unshift({ id: "f-" + meta.id, fileId: meta.id, filePath: meta.filePath, name: meta.name, project: pid, kind: "AI Asistent", ext: meta.ext,
+          pages: meta.pages || null, size: fmtSize(meta.size), date: today(), status: "Za pregled" });
+      }
+      save(); d.close();
+      toast(`Shranjeno v projekt: ${plural(j.files.length, DAT)}.`);
+    }));
+  }
+
+  // ---------- Zagon ----------
+  async function importFromDocuments() {
+    const ids = load("inpro-asst-import", null);
+    if (!ids || !ids.length) return;
+    localStorage.removeItem("inpro-asst-import");
+    try {
+      const r = await fetch(api("/import"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileIds: ids }) });
+      if (!r.ok) throw new Error(await errorOf(r));
+      const j = await r.json();
+      toast(`Iz Dokumentov dodano: ${plural(j.files.length, DAT)}.`);
+    } catch (e) { toast("Uvoz ni uspel: " + e.message, "error"); }
+  }
+  setPanel(false);
+  renderChat({ scroll: "force", instant: true });
+  importFromDocuments().then(importTemplatesFromLibrary).then(refresh).then(() => renderChat({ scroll: "force", instant: true }));
+});
+</script>
+</body>
+</html>

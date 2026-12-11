@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Predloge · INPRO GROUP | Projektna dokumentacija</title>
+  <script>try{var t=localStorage.getItem("inpro-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block" rel="stylesheet">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../app.css">
+</head>
+<body data-page="predloge">
+<div class="shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-col">
+    <header class="topbar" id="topbar"></header>
+    <main class="page" id="page">
+      <div class="page-head">
+        <div><h1>Predloge (muštri)</h1><p>Word predloge podjetja za ponudbe in projektno dokumentacijo. AI Asistent jih pozna in zna dopolniti – logotip, glava, noga, pisave in tabele ostanejo.</p></div>
+        <button class="btn btn-primary" id="add-tpl" type="button"><span class="ms sm" aria-hidden="true">add</span>Dodaj Word predlogo (.docx)</button>
+      </div>
+      <section class="card">
+        <div class="toolbar">
+          <div class="seg" id="cat-filter" role="group" aria-label="Filter po kategoriji"></div>
+          <span style="flex:1"></span>
+          <span class="muted small" id="tpl-count"></span>
+          <button type="button" class="btn btn-ghost btn-sm danger-txt" id="del-sel-tpl" hidden><span class="ms xs" aria-hidden="true">delete</span>Izbriši izbrane</button>
+        </div>
+        <div id="tpl-list" class="tpl-grid"></div>
+      </section>
+    </main>
+  </div>
+</div>
+<input type="file" id="tpl-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+<script src="../data.js"></script>
+<script src="../app.js"></script>
+<script>
+INPRO.ready.then(function () {
+  const { esc, icon, page, PAGES, toast, modal, fmtSize, download, confirmDelete, storageMode, getLocalFileBlob, putLocalFileBlob, deleteLocalFileBlob } = INPRO;
+  const $ = (id) => document.getElementById(id);
+  const CATS = ["Ponudba", "DGD", "PZI", "PID", "Dopis", "Drugo"];
+  const TPL_KEY = "inpro-browser-templates-v1";
+  const MAX = 25 * 1024 * 1024;
+  let list = [], filter = "all", loaded = false;
+  const selTpls = new Set();
+
+  function saveBrowserTemplates() {
+    if (storageMode() !== "browser") return;
+    try { localStorage.setItem(TPL_KEY, JSON.stringify(list)); } catch (e) { /* */ }
+  }
+  async function errorOf(r) {
+    try { const j = await r.json(); if (j && j.error) return j.error; } catch (e) { /* */ }
+    return "Zahteve ni bilo mogoče izvesti.";
+  }
+  async function load() {
+    try {
+      const r = await fetch("/api/templates");
+      if (!r.ok) throw new Error(await errorOf(r));
+      const serverList = (await r.json()).templates || [];
+      if (storageMode() === "browser") {
+        let localList = [];
+        try { localList = JSON.parse(localStorage.getItem(TPL_KEY) || "[]"); } catch (e) { localList = []; }
+        const seen = new Set(serverList.map((t) => t.id));
+        list = [...serverList, ...(Array.isArray(localList) ? localList.filter((t) => !seen.has(t.id)) : [])];
+      } else {
+        list = serverList;
+      }
+    } catch (e) { toast("Strežnik ni dosegljiv: " + e.message, "error"); }
+    loaded = true; render();
+  }
+  const fmtDate = (s) => new Date(s).toLocaleDateString("sl-SI", { day: "numeric", month: "numeric", year: "numeric" });
+
+  function render() {
+    for (const id of [...selTpls]) if (!list.some((t) => t.id === id)) selTpls.delete(id);
+    const delSelBtn = $("del-sel-tpl");
+    if (delSelBtn) {
+      delSelBtn.hidden = !list.length;
+      delSelBtn.disabled = !selTpls.size;
+      delSelBtn.innerHTML = icon("delete", "xs") + "Izbriši izbrane" + (selTpls.size ? ` (${selTpls.size})` : "");
+    }
+    const counts = Object.fromEntries(CATS.map((c) => [c, list.filter((t) => t.category === c).length]));
+    $("cat-filter").innerHTML = [["all", `Vse (${list.length})`], ...CATS.filter((c) => counts[c]).map((c) => [c, `${c} (${counts[c]})`])]
+      .map(([v, l]) => `<button type="button" data-cat="${v}" aria-pressed="${filter === v}">${esc(l)}</button>`).join("");
+    $("cat-filter").hidden = !list.length;
+    const shown = list.filter((t) => filter === "all" || t.category === filter).sort((a, b) => a.name.localeCompare(b.name, "sl"));
+    $("tpl-count").textContent = list.length ? `${shown.length} od ${list.length}` : "";
+    if (!loaded) { $("tpl-list").innerHTML = ""; return; }
+    if (!list.length) {
+      $("tpl-list").innerHTML = `<div class="empty tpl-empty">${icon("bookmarks")}
+        <h3>Še ni shranjenih predlog</h3>
+        <p>Tukaj shranite vaše Word muštre za ponudbe, DGD, PZI ali PID. AI Asistent jih bo potem samodejno uporabil brez ponovnega nalaganja.</p>
+        <button class="btn btn-primary" type="button" data-add>${icon("upload_file", "sm")}Naloži prvo predlogo</button></div>`;
+      return;
+    }
+    $("tpl-list").innerHTML = shown.map((t) => `<article class="tpl-card">
+        <div class="tpl-top">
+          <input type="checkbox" class="tpl-sel" data-sel-tpl="${t.id}" ${selTpls.has(t.id) ? "checked" : ""} aria-label="Izberi predlogo ${esc(t.name)}">
+          ${icon("article", "sm tpl-ic")}
+          <div class="tpl-main"><h3 title="${esc(t.name)}">${esc(t.name)}</h3>
+            <div class="muted small">${esc(t.filename)} · ${fmtSize(t.size)} · ${fmtDate(t.createdAt)}</div></div>
+          <span class="badge tpl-cat">${esc(t.category)}</span></div>
+        <button type="button" class="tpl-fields" data-fields="${t.id}" title="Pokaži zaznana polja">${icon("data_object", "xs")}${t.placeholders.length ? `Zaznanih polj: <b>${t.placeholders.length}</b>` : "Brez zaznanih polj"}</button>
+        <div class="tpl-btns">
+          <button type="button" class="btn btn-sm btn-primary" data-use="${t.id}">${icon("smart_toy", "xs")}Uporabi v AI Asistentu</button>
+          <button type="button" class="btn btn-sm" data-dl-tpl="${t.id}">${icon("download", "xs")}Prenesi</button>
+          <button type="button" class="btn btn-sm btn-ghost danger-txt" data-del="${t.id}">${icon("delete", "xs")}Izbriši</button></div>
+      </article>`).join("") || `<p class="muted small" style="padding:20px">V tej kategoriji ni predlog.</p>`;
+  }
+
+  function removeTemplates(items) {
+    const targets = (items || []).filter(Boolean);
+    if (!targets.length) return;
+    const single = targets.length === 1 ? targets[0] : null;
+    confirmDelete({
+      title: single ? "Izbriši predlogo" : "Izbriši izbrane predloge",
+      body: single
+        ? `<p>Predloga »<b>${esc(single.name)}</b>« bo trajno izbrisana iz knjižnice. Dokumenti, ki ste jih že pripravili iz nje, ostanejo.</p>`
+        : `<p>Izbranih predlog (<b>${targets.length}</b>) ne bo več v knjižnici. Že pripravljeni dokumenti ostanejo.</p>`,
+      okLabel: single ? "Izbriši" : `Izbriši (${targets.length})`,
+      onConfirm: async () => {
+        for (const t of targets) {
+          const r = await fetch(`/api/templates/${t.id}`, { method: "DELETE" });
+          if (!r.ok && r.status !== 404) throw new Error(await errorOf(r));
+          if (storageMode() === "browser") await deleteLocalFileBlob("tpl:" + t.id);
+          selTpls.delete(t.id);
+        }
+        const drop = new Set(targets.map((x) => x.id));
+        list = list.filter((x) => !drop.has(x.id));
+        saveBrowserTemplates();
+        render();
+        toast(single ? `Predloga »${single.name}« izbrisana.` : `Izbrisanih predlog: ${targets.length}.`, "delete");
+      },
+    });
+  }
+
+  $("del-sel-tpl").addEventListener("click", () => {
+    removeTemplates(list.filter((t) => selTpls.has(t.id)));
+  });
+  $("tpl-list").addEventListener("change", (e) => {
+    const id = e.target.dataset && e.target.dataset.selTpl;
+    if (!id) return;
+    e.target.checked ? selTpls.add(id) : selTpls.delete(id);
+    render();
+  });
+  $("cat-filter").addEventListener("click", (e) => { const b = e.target.closest("[data-cat]"); if (b) { filter = b.dataset.cat; render(); } });
+  $("tpl-list").addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.add != null) return openAdd();
+    const t = list.find((x) => x.id === (b.dataset.fields || b.dataset.use || b.dataset.del || b.dataset.dlTpl)); if (!t) return;
+    if (b.dataset.dlTpl) {
+      if (storageMode() === "browser") {
+        const blob = await getLocalFileBlob("tpl:" + t.id);
+        if (blob) { download(blob, t.filename); toast("Prenos: " + t.filename, "download"); return; }
+      }
+      const a = document.createElement("a");
+      a.href = `/api/templates/${encodeURIComponent(t.id)}/download`;
+      a.download = t.filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      return;
+    }
+    if (b.dataset.fields) {
+      const dlg = modal({ title: "Zaznana polja – " + t.name, wide: true,
+        body: (t.placeholders.length ? `<p class="small muted">AI Asistent bo ta polja zamenjal s podatki iz dokumentov projekta:</p>
+          <div class="tpl-ph">${t.placeholders.map((p) => `<code>${esc(p)}</code>`).join("")}</div>`
+          : `<div class="callout info">${icon("info", "sm")}<span>V predlogi ni oznak, kot so [NAROČNIK], {{lokacija}} ali ____. AI bo podatke dodal kot tabelo na konec dokumenta. Za natančno izpolnjevanje v Wordu označite mesta, npr. [NAROČNIK], [PARCELA], [DATUM].</span></div>`) +
+          `<p class="small muted" style="margin-top:14px">Izvleček besedila:</p><pre class="pv-text">${esc(t.extractedPreview || "(prazno)")}</pre>`,
+        actions: `<button type="button" class="btn btn-ghost danger-txt" id="tpl-pv-del" style="margin-right:auto">${icon("delete", "sm")}Izbriši dokument</button>
+          <button class="btn btn-primary" data-close>Zapri</button>` });
+      dlg.el.querySelector("#tpl-pv-del").addEventListener("click", () => { dlg.close(); removeTemplates([t]); });
+    }
+    if (b.dataset.use) {
+      try { localStorage.setItem("inpro-asst-tpl-import", JSON.stringify([t.id])); } catch (err) { /* */ }
+      location.href = page(PAGES.asistent);
+    }
+    if (b.dataset.del) removeTemplates([t]);
+  });
+
+  // ---------- Dodaj predlogo ----------
+  let picked = null;
+  function guessCat(name) {
+    const n = name.toLowerCase();
+    return /ponudb/.test(n) ? "Ponudba" : /\bpzi\b|pzi/.test(n) ? "PZI" : /\bpid\b|pid/.test(n) ? "PID" : /dgd/.test(n) ? "DGD" : /dopis|pismo/.test(n) ? "Dopis" : "Ponudba";
+  }
+  function openAdd(file) {
+    picked = null;
+    const d = modal({ title: "Dodaj Word predlogo", body: `
+      <button type="button" class="big-drop tpl-drop" id="ta-pick">${icon("upload_file")}<b id="ta-file">Izberite Word datoteko (.docx)</b><span class="muted small">ali jo povlecite sem · do 25 MB</span></button>
+      <label class="lbl" style="margin-top:14px">Naziv predloge<input class="input" id="ta-name" placeholder="npr. Ponudba za DGD – standardna" maxlength="120"></label>
+      <div class="lbl" style="margin-top:12px">Kategorija<div class="seg" id="ta-cat" role="radiogroup">${CATS.map((c) => `<button type="button" data-c="${c}" aria-pressed="${c === "Ponudba"}">${c}</button>`).join("")}</div></div>`,
+      actions: `<button class="btn" data-close>Prekliči</button><button class="btn btn-primary" id="ta-ok" disabled>${icon("save", "sm")}Shrani predlogo</button>` });
+    const el = d.el, q = (s) => el.querySelector(s);
+    let cat = "Ponudba", catTouched = false;
+    const setCat = (c) => { cat = c; el.querySelectorAll("#ta-cat [data-c]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.c === c))); };
+    const setFile = (f) => {
+      if (!f) return;
+      if (/\.doc$/i.test(f.name)) return toast("Predloga za samodejno dopolnjevanje mora biti v formatu .docx (starejši .doc lahko vstavite v AI Asistenta ali zavihek Dokumenti).", "error");
+      if (!/\.docx$/i.test(f.name)) return toast("Predloga mora biti Word dokument (.docx).", "error");
+      if (f.size > MAX) return toast("Predloga je večja od 25 MB.", "error");
+      picked = f;
+      q("#ta-file").textContent = f.name;
+      if (!q("#ta-name").value.trim()) q("#ta-name").value = f.name.replace(/\.docx$/i, "").replace(/[_]+/g, " ");
+      if (!catTouched) setCat(guessCat(f.name));
+      q("#ta-ok").disabled = false;
+    };
+    q("#ta-cat").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (b) { catTouched = true; setCat(b.dataset.c); } });
+    q("#ta-pick").addEventListener("click", () => { $("tpl-file").onchange = (e) => { setFile(e.target.files[0]); e.target.value = ""; }; $("tpl-file").click(); });
+    q("#ta-pick").addEventListener("dragover", (e) => e.preventDefault());
+    q("#ta-pick").addEventListener("drop", (e) => { e.preventDefault(); e.stopPropagation(); setFile(e.dataTransfer.files[0]); });
+    q("#ta-ok").addEventListener("click", async (e) => {
+      if (!picked) return;
+      const btn = e.currentTarget; btn.disabled = true; btn.innerHTML = icon("progress_activity", "sm spin") + "Shranjujem …";
+      try {
+        const r = await fetch("/api/templates", { method: "POST", body: picked, headers: {
+          "X-File-Name": encodeURIComponent(picked.name), "X-Template-Name": encodeURIComponent(q("#ta-name").value.trim()), "X-Template-Category": encodeURIComponent(cat) } });
+        if (!r.ok) throw new Error(await errorOf(r));
+        const t = (await r.json()).template;
+        list.push(t);
+        if (storageMode() === "browser") {
+          await putLocalFileBlob("tpl:" + t.id, picked);
+          saveBrowserTemplates();
+        }
+        filter = "all"; d.close(); render();
+        toast(`Predloga »${t.name}« shranjena · zaznanih polj: ${t.placeholders.length}.`, "bookmark");
+      } catch (err) { toast(err.message, "error"); btn.disabled = false; btn.innerHTML = icon("save", "sm") + "Shrani predlogo"; }
+    });
+    if (file) setFile(file);
+  }
+  $("add-tpl").addEventListener("click", () => openAdd());
+  document.addEventListener("dragover", (e) => e.preventDefault());
+  document.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files[0];
+    if (f && !document.querySelector(".modal-bg")) openAdd(f);
+  });
+  render(); load();
+});
+</script>
+</body>
+</html>

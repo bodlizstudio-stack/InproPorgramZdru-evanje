@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ponudbe / Dokumentacija · INPRO GROUP | Projektna dokumentacija</title>
+  <script>try{var t=localStorage.getItem("inpro-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block" rel="stylesheet">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../app.css">
+</head>
+<body data-page="dokumentacija">
+<div class="shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-col">
+    <header class="topbar" id="topbar"></header>
+    <main class="page" id="page">
+      <div class="page-head">
+        <div><h1>Ponudbe in dokumentacija</h1><p>Izberite projekt in vrsto dokumenta, preverite podatke, vnesite cene in izvozite.</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="btn" href="../08_zdru_evanje_dokumentov/code.html"><span class="ms sm" aria-hidden="true">picture_as_pdf</span>Združevanje PDF</a>
+          <button type="button" class="btn btn-ghost danger-txt" id="delete-doc-btn"><span class="ms sm" aria-hidden="true">delete</span>Izbriši dokument</button>
+          <button class="btn" id="export-word"><span class="ms sm" aria-hidden="true">description</span>Izvozi Word</button>
+          <button class="btn btn-primary" id="export-pdf"><span class="ms sm" aria-hidden="true">download</span>Izvozi PDF</button>
+        </div>
+      </div>
+      <div class="split-wide">
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0" id="controls"></div>
+        <div style="position:sticky;top:76px;min-width:0">
+          <div class="label" style="display:flex;justify-content:space-between"><span>Predogled</span><span id="pv-note"></span></div>
+          <div class="paper" id="preview"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="../data.js"></script>
+<script src="../price.js"></script>
+<script src="../app.js"></script>
+<script>
+INPRO.ready.then(function () {
+  const { state, save, esc, icon, page, PAGES, badge, project, fieldsOf, param, toast, download, eur, today, confirmDelete, deleteOffers } = INPRO;
+  const TYPES = ["Ponudba", "DGD", "PZI", "PID"];
+  const TITLES = { Ponudba: "Ponudba", DGD: "Dokumentacija za pridobitev gradbenega dovoljenja (DGD)",
+    PZI: "Projekt za izvedbo (PZI)", PID: "Projekt izvedenih del (PID)" };
+  const VAT = 0.22;
+
+  if (!state.projects.length) {
+    document.getElementById("page").innerHTML = `<section class="card"><div class="empty">${INPRO.icon("folder_open")}<h3>Še ni projektov</h3>
+      <p>Ponudbo ali dokumentacijo pripravite za projekt. Najprej ustvarite projekt.</p><button type="button" class="btn btn-primary" style="margin-top:14px" data-action="new-project">${INPRO.icon("add", "sm")}Nov projekt</button></div></section>`;
+    return;
+  }
+  let pid = project(param("project")) ? param("project") : state.projects[0].id;
+  let type = TYPES.includes(param("type")) ? param("type") : "Ponudba";
+
+  const p = () => project(pid);
+  const field = (k) => fieldsOf(pid).find((f) => f.key === k);
+  const val = (k) => { const f = field(k); return f && f.value ? f.value : null; };
+
+  // Standardne postavke glede na vrsto dokumentacije projekta (cene vedno vnese uporabnik)
+  const STANDARD_ITEMS = {
+    DGD: ["Dokumentacija za pridobitev gradbenega dovoljenja (DGD) – načrt arhitekture", "Načrt gradbenih konstrukcij (DGD)",
+      "Pridobitev projektnih in drugih pogojev ter mnenj", "Vodilna mapa in elaborati"],
+    PZI: ["Projekt za izvedbo (PZI) – načrt arhitekture", "Načrt gradbenih konstrukcij (PZI)", "Popisi del s predizmerami"],
+    PID: ["Projekt izvedenih del (PID) – načrt arhitekture", "Izmera izvedenega stanja", "Dokazilo o zanesljivosti objekta"],
+  };
+  const standardItems = () => (STANDARD_ITEMS[p().type] || STANDARD_ITEMS.DGD).map((text) => ({ text, price: null }));
+
+  function offer(create) {
+    let o = state.offers.find((x) => x.project === pid && x.status === "V pripravi") || state.offers.find((x) => x.project === pid);
+    // Ponudba brez vpisanih nazivov in cen dobi standardne postavke
+    if (o && o.status === "V pripravi" && o.items.every((i) => !String(i.text || "").trim() && i.price == null)) { o.items = standardItems(); save(); }
+    if (!o && create) {
+      const max = Math.max(0, ...state.offers.map((x) => Number(x.id.slice(-4))));
+      o = { id: "PON-" + new Date().getFullYear() + "-" + String(max + 1).padStart(4, "0"), project: pid, status: "V pripravi", date: today(),
+        items: standardItems() };
+      state.offers.push(o); save();
+    }
+    return o;
+  }
+
+  function defaultText() {
+    const pr = p(), loc = pr.location && pr.location !== "—" ? pr.location : "[lokacija]";
+    return {
+      Ponudba: `Na podlagi vašega povpraševanja vam pošiljamo ponudbo za izdelavo projektne dokumentacije za objekt »${pr.name}«.\n\nRok izdelave: 30 dni od podpisa pogodbe.\nPonudba velja 30 dni od datuma izdaje.`,
+      DGD: `Dokumentacija za pridobitev gradbenega dovoljenja za objekt »${pr.name}« (${loc}).\n\nVsebuje vodilno mapo, načrt arhitekture in načrt gradbenih konstrukcij.`,
+      PZI: `Projekt za izvedbo za objekt »${pr.name}« (${loc}).\n\nVsebuje podrobne izvedbene načrte, detajle in popise del.`,
+      PID: `Projekt izvedenih del za objekt »${pr.name}« (${loc}).\n\nPrikazuje dejansko izvedeno stanje objekta po zaključku gradnje.`,
+    }[type];
+  }
+  const textKey = () => pid + "|" + type;
+  const docText = () => state.texts[textKey()] != null ? state.texts[textKey()] : defaultText();
+
+  const { parsePrice } = INPRO_PRICE; // skupno branje slovenskih zneskov (2.400 = 2400)
+  const fmtInput = (n) => n == null ? "" : new Intl.NumberFormat("sl-SI", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }).format(n);
+
+  function totals(o) {
+    // Računanje v centih, da ni napak zaokroževanja
+    const netC = o.items.reduce((s, i) => s + Math.round((Number(i.price) || 0) * 100), 0);
+    const vatC = Math.round(netC * VAT);
+    return { net: netC / 100, vat: vatC / 100, gross: (netC + vatC) / 100, missing: o.items.filter((i) => i.price == null).length };
+  }
+
+  // ---------- Levi stolpec ----------
+  function renderControls() {
+    const f = fieldsOf(pid);
+    const miss = f.filter((x) => x.status === "Manjka"), chk = f.filter((x) => x.status === "Preveri");
+    const o = type === "Ponudba" ? offer(false) : null;
+    const hasSavedDraft = state.texts[textKey()] != null;
+    const canDeleteDoc = type === "Ponudba" ? !!o : hasSavedDraft;
+    const delBtn = document.getElementById("delete-doc-btn");
+    if (delBtn) {
+      delBtn.disabled = !canDeleteDoc;
+      delBtn.title = canDeleteDoc
+        ? (type === "Ponudba" ? "Izbriši shranjeno ponudbo" : `Izbriši shranjeni osnutek ${type}`)
+        : (type === "Ponudba" ? "Za ta projekt še ni shranjene ponudbe." : "Privzeto besedilo še nima shranjenih sprememb.");
+    }
+    const expWord = document.getElementById("export-word"), expPdf = document.getElementById("export-pdf");
+    if (expWord) expWord.disabled = type === "Ponudba" && !o;
+    if (expPdf) expPdf.disabled = type === "Ponudba" && !o;
+
+    const offerCardHtml = type !== "Ponudba" ? "" : o
+      ? `<section class="card"><div class="card-head"><h2>Cene <span class="mono muted small" style="font-weight:400">${esc(o.id)}</span></h2>
+            <div style="display:flex;gap:8px;align-items:center">${badge(o.status)}
+              <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" id="card-del-offer" title="Izbriši ponudbo" aria-label="Izbriši ponudbo ${esc(o.id)}">${icon("delete", "sm")}</button>
+            </div></div>
+        <div class="card-body">
+          <div class="callout info" style="margin-bottom:14px">${icon("info", "sm")}<span>Cene vnese projektant ročno. Sistem cen nikoli ne predlaga.</span></div>
+          <div id="items">${o.items.map((i, n) => `<div class="price-row">
+            <input class="input${String(i.text || "").trim() ? "" : " invalid"}" data-text="${n}" value="${esc(i.text)}" placeholder="Naziv postavke (obvezno)" aria-label="Naziv postavke ${n + 1}" required>
+            <input class="input mono" data-price="${n}" value="${fmtInput(i.price)}" placeholder="0,00 €" inputmode="decimal" aria-label="Cena postavke ${n + 1} v evrih">
+            <button class="btn btn-ghost btn-sm btn-icon" data-rm="${n}" aria-label="Odstrani postavko" title="Odstrani">${icon("close", "sm")}</button></div>`).join("")}</div>
+          <button class="btn btn-sm" id="add-item" style="margin-top:10px">${icon("add", "xs")}Dodaj postavko</button>
+          <div class="totals" id="totals"></div>
+        </div>
+        <div class="card-foot" style="justify-content:space-between">
+          <span class="muted small" id="price-hint"></span>
+          <button class="btn btn-sm" id="mark-ready" ${o.status !== "V pripravi" ? "disabled" : ""}>${icon("send", "xs")}Označi kot poslano naročniku</button>
+        </div></section>`
+      : `<section class="card"><div class="empty">${icon("request_quote")}<h3>Ni shranjene ponudbe</h3>
+          <p>Ta projekt trenutno nima odprte ponudbe. Ustvarite novo ponudbo za ročni vnos cen in izvoz.</p>
+          <button type="button" class="btn btn-primary" id="create-offer-btn" style="margin-top:12px">${icon("add", "sm")}Ustvari novo ponudbo</button></div></section>`;
+
+    document.getElementById("controls").innerHTML = `
+      <section class="card"><div class="card-body">
+        <div class="field"><label class="label" for="sel-project">Projekt</label>
+          <select class="select" id="sel-project">${state.projects.map((x) => `<option value="${x.id}" ${x.id === pid ? "selected" : ""}>${esc(x.name)} (${x.id})</option>`).join("")}</select></div>
+        <div class="field"><span class="label">Vrsta dokumenta</span>
+          <div class="seg" role="group" aria-label="Vrsta dokumenta">${TYPES.map((t) => `<button type="button" data-type="${t}" aria-pressed="${t === type}">${t}</button>`).join("")}</div></div>
+      </div></section>
+
+      ${miss.length || chk.length ? `<div class="callout warn">${icon("warning", "sm")}<div>
+          ${miss.length ? `<div><b>Manjka:</b> ${miss.map((x) => esc(x.label)).join(", ")}</div>` : ""}
+          ${chk.length ? `<div><b>Preveri:</b> ${chk.map((x) => esc(x.label)).join(", ")}</div>` : ""}
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px">
+            ${chk.length ? `<button class="btn btn-sm" id="confirm-all">${icon("done_all", "xs")}Potrdi vse podatke projekta</button>` : ""}
+            <a class="link" href="${page(PAGES.projekt, "id=" + pid + "&tab=podatki")}">Dopolni podatke projekta →</a></div></div></div>` : ""}
+
+      ${offerCardHtml}
+
+      <section class="card"><div class="card-head"><h2>Besedilo dokumenta</h2>
+          <button class="btn btn-ghost btn-sm" id="reset-text">${icon("restart_alt", "xs")}Ponastavi</button></div>
+        <div class="card-body"><label class="sr-only" for="doc-text">Besedilo</label>
+          <textarea class="textarea" id="doc-text" rows="7" maxlength="100000">${esc(docText())}</textarea></div></section>
+
+      <section class="card"><div class="card-head"><h2>Predizpolnjeni podatki</h2>
+          <a class="btn btn-sm" href="${page(PAGES.projekt, "id=" + pid + "&tab=podatki")}">${icon("edit", "xs")}Uredi</a></div>
+        <ul class="rows">${f.map((x) => `<li style="padding:9px 18px"><div class="row-main"><div class="muted small">${esc(x.label)}</div>
+          <div class="${x.mono ? "mono" : ""}">${x.value ? esc(x.value) : '<span class="muted">—</span>'}</div></div>${badge(x.status)}</li>`).join("")}</ul>
+      </section>`;
+    renderTotals();
+  }
+
+  function renderTotals() {
+    const o = type === "Ponudba" ? offer() : null;
+    if (!o) return;
+    const t = totals(o);
+    document.getElementById("totals").innerHTML = `<span>Skupaj brez DDV</span><span class="mono">${eur(t.net)}</span>
+      <span>DDV 22 %</span><span class="mono">${eur(t.vat)}</span>
+      <span class="grand">Skupaj z DDV</span><span class="mono grand">${eur(t.gross)}</span>`;
+    document.getElementById("price-hint").innerHTML = t.missing
+      ? `<span style="color:var(--warn)">${icon("error", "xs")} Brez cene: ${t.missing}</span>` : `${icon("check_circle", "xs")} Vse cene so vnesene`;
+  }
+
+  /** Podatki projekta za dokument: [oznaka, vrednost, monospace, potrjeno] */
+  function docRows() {
+    const pr = p();
+    const f = (k) => { const x = field(k); return x && x.value ? [x.value, x.status === "Potrjeno"] : [null, false]; };
+    const row = (label, k, mono) => { const [v, ok] = f(k); return [label, v, !!mono, ok]; };
+    return [
+      row("Naročnik", "narocnik"), row("Naslov naročnika", "naslov"),
+      ["Objekt", pr.name, false, true], row("Lokacija", "lokacija"),
+      row("Parcelna številka", "parcela", true), row("Katastrska občina", "ko", true),
+      ["Izvajalec", state.company.name, false, true], row("Vrsta objekta", "objekt"),
+      row("Bruto tlorisna površina", "povrsina", true),
+    ];
+  }
+
+  /** Podatki za izvoz (Word / PDF) – enaki kot v predogledu */
+  function exportModel() {
+    const pr = p(), o = type === "Ponudba" ? offer() : null;
+    const base = { title: type === "Ponudba" ? "Ponudba za izdelavo projektne dokumentacije" : TITLES[type],
+      number: o ? o.id : pr.id + "-" + type, date: today(), fileName: fileBase(),
+      company: { name: state.company.name, address: state.company.address }, projectId: pr.id,
+      rows: docRows().map(([label, v]) => [label, v || ""]), // oznaka »ni potrjeno« je samo v aplikaciji, ne v datoteki za stranko
+      text: docText(), author: state.company.user.name };
+    if (o) {
+      const t = totals(o);
+      Object.assign(base, { items: o.items.map((i) => ({ text: i.text, price: i.price })),
+        totals: { net: round(t.net), vat: round(t.vat), gross: round(t.gross) } });
+    }
+    return base;
+  }
+  const round = (n) => Math.round(n * 100) / 100;
+
+  // ---------- Predogled ----------
+  function renderPreview() {
+    const pr = p(), o = type === "Ponudba" ? offer() : null;
+    const rows = docRows().map(([label, value, mono, ok]) => [label, !value ? '<span class="miss">manjka</span>'
+      : `<span class="${mono ? "mono" : ""}">${esc(value)}</span>${ok ? "" : ' <span class="miss">ni potrjeno</span>'}`]);
+    const t = o && totals(o);
+    document.getElementById("preview").innerHTML = `
+      <div class="p-head"><div><div class="p-brand">INPRO GROUP d.o.o.</div><div style="color:#64748B;font-size:12px">${esc(state.company.address)}</div></div>
+        <div style="text-align:right;color:#64748B;font-size:12px"><div class="mono">${o ? esc(o.id) : esc(pr.id) + "-" + type}</div><div class="mono">${today()}</div></div></div>
+      <h3>${esc(type === "Ponudba" ? "Ponudba za izdelavo projektne dokumentacije" : TITLES[type])}</h3>
+      <div style="color:#64748B;margin-bottom:14px">Projekt <span class="mono">${esc(pr.id)}</span></div>
+      <table>${rows.map(([a, b]) => `<tr><td style="color:#64748B;width:40%">${a}</td><td>${b}</td></tr>`).join("")}</table>
+      <p class="text" style="margin:16px 0">${esc(docText())}</p>
+      ${o ? `<table><thead><tr><th>Postavka</th><th class="num">Cena</th></tr></thead><tbody>
+          ${o.items.map((i) => `<tr><td>${esc(i.text) || '<span class="miss">opis</span>'}</td><td class="num">${i.price == null ? '<span class="miss">vnesite ceno</span>' : eur(i.price)}</td></tr>`).join("")}
+          <tr><td>Skupaj brez DDV</td><td class="num">${eur(t.net)}</td></tr><tr><td>DDV 22 %</td><td class="num">${eur(t.vat)}</td></tr>
+          <tr><td><b>Skupaj z DDV</b></td><td class="num"><b>${eur(t.gross)}</b></td></tr></tbody></table>` : ""}
+      <p style="margin-top:28px;color:#64748B;font-size:12px">Pripravil(a): ${esc(state.company.user.name)}, ${esc(state.company.name)}</p>`;
+    const missing = document.querySelectorAll("#preview .miss").length;
+    document.getElementById("pv-note").innerHTML = missing ? `<span style="color:var(--warn)">${icon("error", "xs")} Nepopolno: ${missing}</span>` : `${icon("check_circle", "xs")} Pripravljeno za izvoz`;
+  }
+
+  function renderAll() {
+    history.replaceState(null, "", `?project=${pid}&type=${type}`);
+    renderControls(); renderPreview();
+  }
+
+  // ---------- Dogodki ----------
+  const ctl = document.getElementById("controls");
+  ctl.addEventListener("change", (e) => {
+    if (e.target.id === "sel-project") { pid = e.target.value; renderAll(); }
+    const pi = e.target.dataset.price;
+    if (pi != null) {
+      const n = parsePrice(e.target.value);
+      // neveljaven vnos: vrni shranjeno ceno, da je v polju, seštevku in izvozu vedno ista vrednost
+      if (Number.isNaN(n)) { toast("Cena ni veljavna. Vnesite npr. 1.250,00", "error"); e.target.value = fmtInput(offer().items[pi].price); e.target.focus(); return; }
+      offer().items[pi].price = n; e.target.value = fmtInput(n);
+      save(); renderTotals(); renderPreview();
+    }
+  });
+  ctl.addEventListener("input", (e) => {
+    const ti = e.target.dataset.text;
+    if (ti != null) { offer().items[ti].text = e.target.value; e.target.classList.toggle("invalid", !e.target.value.trim()); save(); renderPreview(); }
+    if (e.target.id === "doc-text") { state.texts[textKey()] = e.target.value; save(); renderPreview(); }
+  });
+  ctl.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.type) { type = b.dataset.type; renderAll(); }
+    else if (b.dataset.rm != null) { offer().items.splice(+b.dataset.rm, 1); save(); renderControls(); renderPreview(); }
+    else if (b.id === "add-item") { offer().items.push({ text: "", price: null }); save(); renderControls(); renderPreview();
+      const ins = ctl.querySelectorAll("[data-text]"); ins[ins.length - 1].focus(); }
+    else if (b.id === "confirm-all") {
+      const list = fieldsOf(pid).filter((x) => x.status === "Preveri" && x.value);
+      list.forEach((x) => { x.status = "Potrjeno"; delete x.note; });
+      INPRO.settleConflicts(pid); p().updated = today(); save(); renderControls(); renderPreview();
+      toast(`Potrjenih podatkov: ${list.length}.` + (fieldsOf(pid).some((x) => x.status === "Neskladje") ? " Neskladja razrešite v projektu." : ""));
+    }
+    else if (b.id === "create-offer-btn") { offer(true); renderAll(); toast("Ustvarjena je nova ponudba.", "request_quote"); }
+    else if (b.id === "card-del-offer") { deleteCurrentDocument(); }
+    else if (b.id === "reset-text") { delete state.texts[textKey()]; save(); renderControls(); renderPreview(); }
+    else if (b.id === "mark-ready") {
+      const o = offer();
+      if (totals(o).missing) { toast("Najprej vnesite vse cene.", "error"); return; }
+      o.status = "Čaka na potrditev"; save(); renderControls(); toast("Ponudba " + o.id + " je označena kot poslana.");
+    }
+  });
+
+  function fileBase() { const o = type === "Ponudba" && offer(); return (o ? o.id : pid + "_" + type); }
+  async function exportAs(kind, btn) {
+    const o = type === "Ponudba" ? offer() : null;
+    if (o && o.items.some((i) => !String(i.text || "").trim())) {
+      ctl.querySelectorAll("[data-text]").forEach((el) => el.classList.toggle("invalid", !el.value.trim()));
+      const first = ctl.querySelector("[data-text].invalid"); if (first) first.focus();
+      toast("Vpišite naziv vseh postavk ali prazne odstranite.", "error");
+      return;
+    }
+    if (o && !o.items.length) { toast("Ponudba nima postavk.", "error"); return; }
+    const label = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = icon("progress_activity", "sm spin") + "Pripravljam …";
+    try {
+      const name = await INPRO.postDownload("/api/export/" + kind, exportModel(), fileBase() + "." + kind);
+      toast("Izvoženo: " + name, kind === "pdf" ? "picture_as_pdf" : "description");
+    } catch (e) { toast("Izvoz ni uspel: " + e.message, "error"); }
+    btn.disabled = false; btn.innerHTML = label;
+  }
+  function deleteCurrentDocument() {
+    if (type === "Ponudba") {
+      const o = offer(false);
+      if (!o) return;
+      confirmDelete({
+        title: "Izbriši dokument",
+        body: `<p>Ponudba »<b>${esc(o.id)}</b>« bo trajno izbrisana iz projekta »<b>${esc(p().name)}</b>«.</p>`,
+        onConfirm: async () => {
+          await deleteOffers([o.id], { clearText: true });
+          renderAll();
+          toast(`Ponudba ${o.id} je izbrisana.`, "delete");
+        },
+      });
+      return;
+    }
+    if (state.texts[textKey()] == null) return;
+    confirmDelete({
+      title: "Izbriši dokument",
+      body: `<p>Shranjeni osnutek dokumenta <b>${esc(type)}</b> za projekt »<b>${esc(p().name)}</b>« bo izbrisan.</p>`,
+      onConfirm: async () => {
+        delete state.texts[textKey()];
+        await save();
+        renderAll();
+        toast(`Osnutek ${type} je izbrisan.`, "delete");
+      },
+    });
+  }
+
+  document.getElementById("delete-doc-btn").addEventListener("click", deleteCurrentDocument);
+  document.getElementById("export-word").addEventListener("click", (e) => exportAs("docx", e.currentTarget));
+  document.getElementById("export-pdf").addEventListener("click", (e) => exportAs("pdf", e.currentTarget));
+
+  renderAll();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dokumenti · INPRO GROUP | Projektna dokumentacija</title>
+  <script>try{var t=localStorage.getItem("inpro-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block" rel="stylesheet">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../app.css">
+</head>
+<body data-page="dokumenti">
+<div class="shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-col">
+    <header class="topbar" id="topbar"></header>
+    <main class="page" id="page">
+      <div class="page-head">
+        <div><h1>Dokumenti</h1><p>Naložite PDF ali Word (.docx, .doc) datoteke, preverite podatke in izbrane PDF dokumente združite v en PDF.</p></div>
+      </div>
+      <section class="card">
+        <div class="dropzone" id="dropzone">
+          <span class="ms" aria-hidden="true">upload_file</span>
+          <div class="grow"><b>Povlecite PDF ali Word datoteke sem</b> ali jih izberite z gumbom.<br><span class="small">Največ 15 MB na datoteko (.pdf, .docx, .doc). Podatki se samodejno preberejo in dodajo k projektu.</span></div>
+          <label class="sr-only" for="up-project">Projekt za nove datoteke</label>
+          <select class="select" id="up-project" style="width:auto;min-width:200px"></select>
+          <button class="btn btn-primary" id="pick-btn" type="button"><span class="ms sm" aria-hidden="true">add</span>Izberi PDF ali Word</button>
+          <input type="file" id="file-input" accept="application/pdf,.pdf,.docx,.doc,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+        </div>
+        <div class="toolbar">
+          <div class="search">
+            <span class="ms sm" aria-hidden="true">search</span>
+            <input id="doc-q" type="search" placeholder="Išči po imenu datoteke" aria-label="Išči dokumente" style="padding-right:10px">
+          </div>
+          <select class="select" id="doc-project" aria-label="Projekt"></select>
+          <select class="select" id="doc-status" aria-label="Status">
+            <option value="all">Vsi statusi</option>
+            <option value="pregled">Za pregled in neskladja</option>
+            <option value="Neskladje">Samo neskladja</option>
+            <option value="Potrjeno">Potrjeni</option>
+          </select>
+          <span style="flex:1"></span>
+          <button type="button" class="btn btn-ghost danger-txt" id="del-sel-btn" disabled><span class="ms sm" aria-hidden="true">delete</span>Izbriši izbrane</button>
+          <button class="btn" id="ai-btn" disabled><span class="ms sm" aria-hidden="true">smart_toy</span>Pošlji v AI Asistenta</button>
+          <button class="btn btn-primary" id="merge-btn" disabled><span class="ms sm" aria-hidden="true">picture_as_pdf</span>Združi izbrane v PDF</button>
+        </div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr>
+            <th style="width:36px"><input type="checkbox" id="sel-all" aria-label="Izberi vse"></th>
+            <th>Dokument</th><th>Projekt</th><th class="num">Strani</th><th>Status</th><th>Datum</th><th class="actions"><span class="sr-only">Dejanja</span></th>
+          </tr></thead>
+          <tbody id="doc-rows"></tbody>
+        </table></div>
+        <div class="card-foot muted small" id="doc-foot"></div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="../data.js"></script>
+<script src="../app.js"></script>
+<script>
+INPRO.ready.then(function () {
+  const { state, save, esc, icon, page, PAGES, badge, project, param, toast, modal, download, makePdf, demoDocPdf,
+    uploadPdf, fmtSize, analyseDoc, today, confirmDelete, deleteDocuments, isArchived } = INPRO;
+  const sel = new Set(state.merge.filter((id) => state.documents.some((d) => d.id === id)));
+  const qEl = document.getElementById("doc-q"), pEl = document.getElementById("doc-project"), sEl = document.getElementById("doc-status");
+  const upEl = document.getElementById("up-project");
+
+  const projectOptions = state.projects.map((p) => `<option value="${p.id}">${esc(p.name)}${isArchived(p) ? " (arhivirano)" : ""}</option>`).join("");
+  const activeUploadOptions = state.projects.filter((p) => !isArchived(p)).map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  pEl.innerHTML = `<option value="all">Vsi projekti</option>${projectOptions}<option value="none">Brez projekta</option>`;
+  upEl.innerHTML = activeUploadOptions || projectOptions;
+  if (param("q")) qEl.value = param("q");
+  if (param("project") && [...pEl.options].some((o) => o.value === param("project"))) { pEl.value = param("project"); upEl.value = param("project"); }
+  if (param("status") && [...sEl.options].some((o) => o.value === param("status"))) sEl.value = param("status");
+  pEl.addEventListener("change", () => { if (project(pEl.value)) upEl.value = pEl.value; });
+
+  const isPdf = (d) => (!d.ext && !/\.docx?$/i.test(d.name || "")) || d.ext === "pdf" || /\.pdf$/i.test(d.name || "");
+  const isWord = (d) => d.ext === "docx" || d.ext === "doc" || /\.docx?$/i.test(d.name || "");
+  function visible() {
+    const q = qEl.value.trim().toLowerCase(), pf = pEl.value, sf = sEl.value;
+    return state.documents.filter((d) =>
+      (!q || (d.name + " " + d.kind).toLowerCase().includes(q)) &&
+      (pf === "all" || (pf === "none" ? !d.project : d.project === pf)) &&
+      (sf === "all" || (sf === "pregled" ? d.status !== "Potrjeno" : d.status === sf)));
+  }
+
+  function render() {
+    const list = visible();
+    document.getElementById("doc-rows").innerHTML = list.length ? list.map((d) => { const p = project(d.project); const busy = d.status === "V obdelavi"; return `
+      <tr>
+        <td><input type="checkbox" data-sel="${d.id}" ${sel.has(d.id) ? "checked" : ""} aria-label="Izberi ${esc(d.name)}"></td>
+        <td><div style="display:flex;gap:10px;align-items:center">${icon(isPdf(d) ? "picture_as_pdf" : /xlsx|csv/.test(d.ext) ? "table_chart" : /zip/.test(d.ext) ? "folder_zip" : "article", "file-ic")}
+          <div style="min-width:0"><div class="mono" style="font-weight:500;overflow-wrap:anywhere">${esc(d.name)}</div>
+          <div class="muted small">${esc(d.kind)} · ${esc(d.size)}${d.fileId ? "" : " · demo"}${d.analysis ? ` · ${d.analysis.mode === "gemini" ? "Gemini" : "demo analiza"}: ${d.analysis.found} podatkov` : ""}</div>
+          ${d.note ? `<div class="small" style="color:${d.status === "Neskladje" || d.status === "Napaka" ? "var(--danger)" : "var(--warn)"}">${esc(d.note)}</div>` : ""}</div></div></td>
+        <td>${p ? `<a class="link" href="${page(PAGES.projekt, "id=" + p.id + "&tab=podatki")}">${esc(p.name)}</a>` : '<span class="muted">Brez projekta</span>'}</td>
+        <td class="num mono">${d.pages || "—"}</td>
+        <td>${busy ? `<span class="badge neutral">${icon("progress_activity", "spin")}V obdelavi</span>` : badge(d.status)}</td>
+        <td class="mono muted">${esc(d.date)}</td>
+        <td class="actions">
+          ${d.fileId && (isPdf(d) || isWord(d)) ? `<button class="btn btn-sm" data-ai="${d.id}" ${busy ? "disabled" : ""} title="Ponovno preberi podatke iz dokumenta">${icon("auto_awesome", "xs")}Analiziraj z AI</button>` : ""}
+          <button class="btn btn-ghost btn-sm btn-icon" data-preview="${d.id}" aria-label="Predogled ${esc(d.name)}" title="Predogled">${icon("visibility", "sm")}</button>
+          <button class="btn btn-ghost btn-sm btn-icon" data-dl="${d.id}" aria-label="Prenesi ${esc(d.name)}" title="Prenesi">${icon("download", "sm")}</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-del="${d.id}" aria-label="Izbriši ${esc(d.name)}" title="Izbriši dokument">${icon("delete", "sm")}</button>
+        </td>
+      </tr>`; }).join("")
+      : `<tr><td colspan="7"><div class="empty">${icon("search_off")}<h3>Ni dokumentov</h3><p>Spremenite iskanje ali filter.</p></div></td></tr>`;
+
+    const all = document.getElementById("sel-all");
+    const visSel = list.filter((d) => sel.has(d.id)).length;
+    all.checked = list.length > 0 && visSel === list.length;
+    all.indeterminate = visSel > 0 && visSel < list.length;
+
+    const pages = state.documents.filter((d) => sel.has(d.id)).reduce((s, d) => s + (d.pages || 0), 0);
+    const delBtn = document.getElementById("del-sel-btn");
+    delBtn.disabled = !sel.size;
+    delBtn.innerHTML = icon("delete", "sm") + "Izbriši izbrane" + (sel.size ? ` (${sel.size})` : "");
+    const btn = document.getElementById("merge-btn");
+    btn.disabled = !sel.size;
+    btn.innerHTML = icon("picture_as_pdf", "sm") + "Združi izbrane v PDF" + (sel.size ? ` (${sel.size})` : "");
+    const real = state.documents.filter((d) => sel.has(d.id) && d.fileId).length;
+    const ab = document.getElementById("ai-btn");
+    ab.disabled = !real;
+    ab.innerHTML = icon("smart_toy", "sm") + "Pošlji v AI Asistenta" + (real ? ` (${real})` : "");
+    document.getElementById("doc-foot").textContent = `Prikazano ${list.length} od ${state.documents.length} dokumentov` +
+      (sel.size ? ` · izbrano ${sel.size} (${pages} strani)` : "");
+  }
+
+  // ---------- Nalaganje ----------
+  async function handleFiles(files) {
+    const picked = [...files];
+    if (!picked.length) return;
+    const pid = upEl.value;
+    if (!pid) { toast("Najprej ustvarite projekt (gumb Nov projekt zgoraj desno).", "info"); return; }
+    for (const file of picked) {
+      if (!/\.(pdf|docx?)$/i.test(file.name)) { toast(`${file.name}: dovoljene so datoteke .pdf, .docx in .doc.`, "error"); continue; }
+      if (file.size > 15 * 1024 * 1024) { toast(`${file.name}: datoteka je večja od 15 MB.`, "error"); continue; }
+      try {
+        const meta = await uploadPdf(file, pid);
+        const ext = (file.name.split(".").pop() || "pdf").toLowerCase();
+        const doc = { id: "f-" + meta.id, fileId: meta.id, filePath: meta.filePath, name: meta.name, ext, project: pid, kind: ext === "pdf" ? "Naložen dokument" : "Word dokument",
+          pages: meta.pages, size: fmtSize(meta.size), date: today(), status: "V obdelavi" };
+        state.documents.unshift(doc); save(); render();
+        analyseDoc(doc, render);
+      } catch (e) { toast(`${file.name}: ${e.message}`, "error"); }
+    }
+  }
+  const dz = document.getElementById("dropzone"), fileInput = document.getElementById("file-input");
+  document.getElementById("pick-btn").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", () => { handleFiles(fileInput.files); fileInput.value = ""; });
+  ["dragenter", "dragover"].forEach((t) => dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.remove("over"); }));
+  dz.addEventListener("drop", (e) => handleFiles(e.dataTransfer.files));
+  // Spuščanje kjerkoli v osrednjem pogledu naloži datoteke (ne odpre datoteke v brskalniku)
+  let docDragDepth = 0;
+  const hasDocFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  const docOverlay = document.createElement("div");
+  docOverlay.className = "drop-overlay"; docOverlay.hidden = true;
+  docOverlay.innerHTML = `<div><span class="ms" aria-hidden="true">upload_file</span><b>Spustite PDF ali Word dokumente kjerkoli v delovni prostor</b><span class="small">Datoteke se naložijo v izbrani projekt in samodejno preberejo.</span></div>`;
+  document.body.appendChild(docOverlay);
+  const setDocDrag = (on) => { docOverlay.hidden = !on; dz.classList.toggle("over", on); };
+  document.addEventListener("dragenter", (e) => { if (!hasDocFiles(e)) return; e.preventDefault(); docDragDepth++; setDocDrag(true); });
+  document.addEventListener("dragover", (e) => { if (hasDocFiles(e)) e.preventDefault(); });
+  document.addEventListener("dragleave", () => { if (--docDragDepth <= 0) { docDragDepth = 0; setDocDrag(false); } });
+  window.addEventListener("blur", () => { docDragDepth = 0; setDocDrag(false); });
+  document.addEventListener("drop", (e) => {
+    e.preventDefault(); docDragDepth = 0; setDocDrag(false);
+    if (e.target.closest("#dropzone")) return;
+    if (e.dataTransfer && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+  });
+
+  // ---------- Predogled in prenos ----------
+  function demoFile(d) {
+    const n = Math.min(d.pages, 12);
+    return makePdf(Array.from({ length: n }, (_, i) => demoDocPdf(d, i + 1, d.pages)));
+  }
+  async function preview(d) {
+    const p = project(d.project);
+    if (d.fileId) {
+      let localUrl = null;
+      if (INPRO.storageMode() === "browser") {
+        const blob = await INPRO.getLocalFileBlob(d.fileId);
+        if (blob) localUrl = URL.createObjectURL(blob);
+      }
+      const srcUrl = localUrl || ("/api/files/" + encodeURIComponent(d.fileId));
+      const dlg = modal({
+        title: d.name, wide: true,
+        body: `${d.note ? `<div class="callout danger" style="margin-bottom:14px">${icon("report", "sm")}<span>${esc(d.note)}</span></div>` : ""}
+          ${isPdf(d)
+            ? `<iframe src="${srcUrl}#navpanes=0&view=FitH" title="${esc(d.name)}" style="width:100%;height:68vh;border:1px solid var(--border);border-radius:10px;background:var(--bg)"></iframe>`
+            : `<div class="paper" style="min-height:240px">
+                <div class="p-head"><span class="p-brand">INPRO GROUP d.o.o.</span><span style="color:#64748B">Naložen dokument</span></div>
+                <h3>${esc(d.kind)}</h3><div class="mono" style="color:#64748B;margin-bottom:18px">${esc(d.name)}</div>
+                <table><tr><td>Projekt</td><td>${p ? esc(p.name) + ` (<span class="mono">${esc(p.id)}</span>)` : "—"}</td></tr>
+                  <tr><td>Datum</td><td class="mono">${esc(d.date)}</td></tr>
+                  <tr><td>Velikost</td><td class="mono">${esc(d.size)}</td></tr>
+                  <tr><td>Status</td><td>${esc(d.status)}</td></tr></table>
+              </div>`}`,
+        actions: `<button type="button" class="btn btn-ghost danger-txt" id="pv-del" style="margin-right:auto">${icon("delete", "sm")}Izbriši dokument</button>
+          <a class="btn" href="${srcUrl}" target="_blank" rel="noopener">${icon("open_in_new", "sm")}Odpri v novem zavihku</a>
+          <button type="button" class="btn btn-primary" id="pv-dl">${icon("download", "sm")}Prenesi</button>`,
+      });
+      if (localUrl) {
+        const obs = new MutationObserver(() => {
+          if (!document.body.contains(dlg.el)) { INPRO.revokeBlobUrl(localUrl); obs.disconnect(); }
+        });
+        obs.observe(document.body, { childList: true });
+      }
+      dlg.el.querySelector("#pv-dl").addEventListener("click", () => downloadDoc(d));
+      dlg.el.querySelector("#pv-del").addEventListener("click", () => { dlg.close(); removeDocs([d]); });
+      return;
+    }
+    const dlg = modal({
+      title: d.name, wide: true,
+      body: `${d.note ? `<div class="callout danger" style="margin-bottom:14px">${icon("report", "sm")}<span>${esc(d.note)}</span></div>` : ""}
+        <div class="paper" style="min-height:380px">
+          <div class="p-head"><span class="p-brand">INPRO GROUP d.o.o.</span><span style="color:#64748B">Demo dokument</span></div>
+          <h3>${esc(d.kind)}</h3><div class="mono" style="color:#64748B;margin-bottom:18px">${esc(d.name)}</div>
+          <table><tr><td>Projekt</td><td>${p ? esc(p.name) + ` (<span class="mono">${esc(p.id)}</span>)` : "—"}</td></tr>
+            <tr><td>Datum</td><td class="mono">${esc(d.date)}</td></tr><tr><td>Strani</td><td class="mono">${d.pages}</td></tr>
+            <tr><td>Status</td><td>${esc(d.status)}</td></tr></table>
+          <p style="color:#64748B;margin-top:18px">Demo dokument – prava datoteka ne obstaja. Naložite svoje PDF datoteke zgoraj.</p>
+        </div>`,
+      actions: `<button type="button" class="btn btn-ghost danger-txt" id="pv-del" style="margin-right:auto">${icon("delete", "sm")}Izbriši dokument</button>
+        ${d.status !== "Potrjeno" ? `<button class="btn" id="pv-ok">${icon("check_circle", "sm")}Potrdi dokument</button>` : ""}
+        <button class="btn btn-primary" id="pv-dl">${icon("download", "sm")}Prenesi</button>`,
+    });
+    dlg.el.querySelector("#pv-dl").addEventListener("click", () => download(demoFile(d), d.name));
+    dlg.el.querySelector("#pv-del").addEventListener("click", () => { dlg.close(); removeDocs([d]); });
+    const ok = dlg.el.querySelector("#pv-ok");
+    if (ok) ok.addEventListener("click", () => { d.status = "Potrjeno"; delete d.note; save(); dlg.close(); render(); toast("Dokument je potrjen."); });
+  }
+  async function downloadDoc(d) {
+    if (d.fileId) {
+      if (INPRO.storageMode() === "browser") {
+        const blob = await INPRO.getLocalFileBlob(d.fileId);
+        if (blob) { download(blob, d.name); toast("Prenos: " + d.name, "download"); return; }
+      }
+      const a = document.createElement("a"); a.href = "/api/files/" + d.fileId; a.download = d.name;
+      document.body.appendChild(a); a.click(); a.remove();
+    } else download(demoFile(d), d.name);
+    toast("Prenos: " + d.name, "download");
+  }
+
+  // ---------- Brisanje (zapis + datoteka v data/uploads/, če je ne uporablja nič drugega) ----------
+  function removeDocs(list) {
+    const items = (list || []).filter(Boolean);
+    if (!items.length) return;
+    const single = items.length === 1 ? items[0] : null;
+    const hasFiles = items.some((d) => d.fileId);
+    confirmDelete({
+      title: single ? "Izbriši dokument" : "Izbriši izbrane dokumente",
+      body: single
+        ? `<p>Dokument »<b>${esc(single.name)}</b>« bo trajno odstranjen s seznama in iz projekta${single.fileId ? ", naložena datoteka pa izbrisana s strežnika" : ""}.</p>
+           <p class="muted small" style="margin-top:8px">Kopije v AI Asistentu in že ustvarjeni rezultati ostanejo.</p>`
+        : `<p>Izbranih dokumentov (<b>${items.length}</b>) ne bo več na seznamu ali v projektih${hasFiles ? ", naložene datoteke pa bodo izbrisane s strežnika" : ""}.</p>
+           <p class="muted small" style="margin-top:8px">Kopije v AI Asistentu in že ustvarjeni rezultati ostanejo.</p>`,
+      okLabel: single ? "Izbriši" : `Izbriši (${items.length})`,
+      onConfirm: async () => {
+        const res = await deleteDocuments(items.map((d) => d.id));
+        items.forEach((d) => sel.delete(d.id));
+        render();
+        if (res.failed) {
+          toast("Zapisi so odstranjeni, vendar nekaterih datotek ni bilo mogoče izbrisati iz shrambe.", "warning");
+        } else if (single) {
+          toast(res.removed ? "Dokument in datoteka sta izbrisana." : "Dokument je odstranjen.", "delete");
+        } else {
+          toast(`Izbrisanih dokumentov: ${res.count}.`, "delete");
+        }
+      },
+    });
+  }
+
+  [qEl, pEl, sEl].forEach((el) => el.addEventListener(el === qEl ? "input" : "change", render));
+  document.getElementById("doc-rows").addEventListener("change", (e) => {
+    const id = e.target.dataset.sel; if (!id) return;
+    e.target.checked ? sel.add(id) : sel.delete(id); render();
+  });
+  document.getElementById("sel-all").addEventListener("change", (e) => {
+    visible().forEach((d) => e.target.checked ? sel.add(d.id) : sel.delete(d.id)); render();
+  });
+  document.getElementById("doc-rows").addEventListener("click", (e) => {
+    const find = (attr) => { const b = e.target.closest(`[${attr}]`); return b && state.documents.find((d) => d.id === b.getAttribute(attr)); };
+    const pv = find("data-preview"), dl = find("data-dl"), ai = find("data-ai"), del = find("data-del");
+    if (del) removeDocs([del]);
+    if (pv) preview(pv);
+    if (dl) downloadDoc(dl);
+    if (ai) { analyseDoc(ai, render); render(); }
+  });
+  document.getElementById("del-sel-btn").addEventListener("click", () => {
+    removeDocs(state.documents.filter((d) => sel.has(d.id)));
+  });
+  document.getElementById("ai-btn").addEventListener("click", () => {
+    const ids = state.documents.filter((d) => sel.has(d.id) && d.fileId).map((d) => d.fileId);
+    try { localStorage.setItem("inpro-asst-import", JSON.stringify(ids)); } catch (e) { /* */ }
+    location.href = page(PAGES.asistent);
+  });
+  document.getElementById("merge-btn").addEventListener("click", () => {
+    const chosen = state.documents.filter((d) => sel.has(d.id));
+    const pdfIds = chosen.filter((d) => isPdf(d)).map((d) => d.id);
+    if (!pdfIds.length) {
+      toast("Združevanje v PDF podpira samo datoteke .pdf (Word dokumente lahko združite ali pretvorite v AI Asistentu).", "info");
+      return;
+    }
+    if (pdfIds.length < chosen.length) toast("V združitev so vključene samo datoteke .pdf; Word dokumenti so izpuščeni.", "info");
+    state.merge = pdfIds;
+    save().then(() => { location.href = page(PAGES.zdruzi); });
+  });
+
+  // Analize, prekinjene z zapustitvijo strani, se nadaljujejo
+  state.documents.filter((d) => d.status === "V obdelavi" && d.fileId).forEach((d) => analyseDoc(d, render));
+  render();
+});
+</script>
+</body>
+</html>

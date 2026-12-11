@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.vercel/
+.env
+.env.*
+!.env.example
+# vsi lokalni podatki (projects.json, projekti/, uploads/, assistant-tmp/, cad-tmp/, templates/, backups/)
+data/
+# ustvarjeni izvozi in arhivi
+exports/
+*.zip

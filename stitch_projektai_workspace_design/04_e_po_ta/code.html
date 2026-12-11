@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E-pošta · INPRO GROUP | Projektna dokumentacija</title>
+  <script>try{var t=localStorage.getItem("inpro-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block" rel="stylesheet">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../app.css">
+  <style>
+    /* povleci in spusti .eml */
+    body.mail-drag .split { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 12px; }
+    .mail-drop-hint { display: none; }
+    body.mail-drag .mail-drop-hint { display: flex; }
+    .mail-drop-hint { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; align-items: center; gap: 8px;
+      padding: 10px 16px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.18); pointer-events: none; }
+    .mail-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin-top: 6px; font-size: 13px; }
+    .mail-meta dt { color: var(--muted); }
+    .mail-meta dd { margin: 0; overflow-wrap: anywhere; }
+    #mail-detail .card-foot { flex-wrap: wrap; }
+    .empty .btn .ms { font-size: 18px; margin: 0; color: inherit; }
+  </style>
+</head>
+<body data-page="eposta">
+<div class="shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-col">
+    <header class="topbar" id="topbar"></header>
+    <main class="page" id="page">
+      <div class="page-head">
+        <div><h1>E-pošta</h1><p>Uvozite sporočila, shranjena iz poštnega programa (.eml). Odgovori se ne pošiljajo iz aplikacije.</p></div>
+        <button type="button" class="btn btn-primary" id="import-btn"><span class="ms sm" aria-hidden="true">add</span>Uvozi e-pošto (.eml)</button>
+        <input type="file" id="eml-file" accept=".eml,message/rfc822" multiple hidden>
+      </div>
+      <div class="split">
+        <section class="card" aria-label="Seznam sporočil">
+          <div class="toolbar" style="flex-direction:column;align-items:stretch">
+            <div class="search" style="max-width:none">
+              <span class="ms sm" aria-hidden="true">search</span>
+              <input id="mail-q" type="search" placeholder="Išči po pošiljatelju ali zadevi" aria-label="Išči sporočila" style="padding-right:10px">
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+              <div class="seg" role="group" aria-label="Filter">
+                <button type="button" data-f="all" aria-pressed="true">Vsa</button>
+                <button type="button" data-f="unread" aria-pressed="false">Neprebrana</button>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <label class="small muted" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="mail-sel-all" aria-label="Izberi vsa sporočila">Vsa</label>
+                <button type="button" class="btn btn-ghost btn-sm danger-txt" id="del-sel-mails" disabled><span class="ms xs" aria-hidden="true">delete</span>Izbriši izbrana</button>
+              </div>
+            </div>
+          </div>
+          <div class="mail-list" id="mail-list" role="listbox" aria-label="Sporočila"></div>
+        </section>
+        <section class="card" id="mail-detail" aria-live="polite"></section>
+      </div>
+      <div class="mail-drop-hint" aria-hidden="true"><span class="ms sm">upload_file</span>Spustite .eml datoteke za uvoz</div>
+    </main>
+  </div>
+</div>
+<script src="../data.js"></script>
+<script src="../app.js"></script>
+<script>
+INPRO.ready.then(function () {
+  const { state, save, esc, icon, page, PAGES, project, param, toast, modal, today, fmtSize, releaseUploads, confirmDelete, deleteEmails } = INPRO;
+  const MAX = 25 * 1024 * 1024;
+  let filter = "all", q = "";
+  let selected = param("id") && state.emails.some((m) => m.id === param("id")) ? param("id") : null;
+  let panel = null; // "draft"
+  const selMails = new Set();
+
+  const linkedProject = (m) => m.project || state.linked[m.id] || null;
+  const sorted = () => [...state.emails].sort((a, b) => String(b.dateIso || "").localeCompare(String(a.dateIso || "")));
+  const ATT_IC = (a) => /pdf/i.test(a.type) || /\.pdf$/i.test(a.name) ? "picture_as_pdf" : /image/i.test(a.type) ? "image"
+    : /sheet|excel|\.xlsx?$|\.csv$/i.test(a.type + a.name) ? "table_chart" : /word|\.docx?$/i.test(a.type + a.name) ? "article" : "attach_file";
+  const IMPORT_TEXT = "Uvozite shranjena e-poštna sporočila (.eml), da jih pregledate ali pošljete v AI Asistenta.";
+  const importBtn = () => `<button type="button" class="btn btn-primary" data-import style="margin-top:12px">${icon("add", "sm")}Uvozi e-pošto (.eml)</button>`;
+
+  // ---------- Uvoz (.eml → strežniški bralnik POST /api/emails/import) ----------
+  async function importFiles(list) {
+    const files = [...list];
+    if (!files.length) return;
+    let added = 0, last = null;
+    const problems = [], dups = [];
+    for (const f of files) {
+      if (!/\.eml$/i.test(f.name)) { problems.push(`${f.name} (dovoljene so samo datoteke .eml)`); continue; }
+      if (f.size > MAX) { problems.push(`${f.name} (večja od 25 MB)`); continue; }
+      try {
+        const r = await fetch("/api/emails/import", { method: "POST", headers: { "X-File-Name": encodeURIComponent(f.name) }, body: f });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "Uvoz ni uspel.");
+        const dup = state.emails.find((m) => m.subject === j.subject && m.dateIso === j.dateIso && m.address === j.fromAddress);
+        if (dup) { dups.push(`»${j.subject || f.name}«`); last = dup.id; releaseUploads([j.fileId]); continue; }
+        const d = j.dateIso ? new Date(j.dateIso) : null;
+        const m = {
+          id: "m-" + j.fileId, fileId: j.fileId, fileName: j.name,
+          from: j.fromName || j.fromAddress || "(neznan pošiljatelj)", address: j.fromAddress || "", to: j.to || "", cc: j.cc || "",
+          subject: j.subject || "(brez zadeve)", dateIso: j.dateIso,
+          date: d ? d.toLocaleDateString("sl-SI", { day: "2-digit", month: "2-digit", year: "numeric" }).replace(/\s/g, "") : (j.date || ""),
+          time: d ? d.toLocaleTimeString("sl-SI", { hour: "2-digit", minute: "2-digit" }) : "",
+          body: j.body || "", attachments: (j.attachments || []).map((a) => ({ name: a.name, size: a.size, type: a.type })),
+          read: false, project: null, imported: today(),
+        };
+        state.emails.push(m); added++; last = m.id;
+      } catch (e) { problems.push(`${f.name} (${e.message.replace(/\.$/, "")})`); }
+    }
+    if (added) save();
+    // eno skupno obvestilo (obvestila se med seboj prepisujejo)
+    const msg = [];
+    if (added) msg.push(`Uvoženo: ${added} ${added === 1 ? "sporočilo" : added === 2 ? "sporočili" : added < 5 ? "sporočila" : "sporočil"}.`);
+    if (dups.length) msg.push(`Že na seznamu: ${dups.join(", ")}.`);
+    if (problems.length) msg.push(`Ni uvoženo: ${problems.join("; ")}.`);
+    if (msg.length) toast(msg.join(" "), problems.length ? "error" : added ? "mail" : "info");
+    if (last) select(last); else { renderList(); renderDetail(); }
+  }
+  const fileInput = document.getElementById("eml-file");
+  const pick = () => fileInput.click();
+  fileInput.addEventListener("change", () => { importFiles(fileInput.files); fileInput.value = ""; });
+  document.getElementById("import-btn").addEventListener("click", pick);
+  document.getElementById("page").addEventListener("click", (e) => { if (e.target.closest("[data-import]")) pick(); });
+
+  // povleci in spusti (ena ali več .eml datotek)
+  let depth = 0;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  document.addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; depth++; document.body.classList.add("mail-drag"); });
+  document.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; document.body.classList.remove("mail-drag"); } });
+  document.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  document.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); depth = 0; document.body.classList.remove("mail-drag");
+    importFiles(e.dataTransfer.files);
+  });
+
+  // ---------- Seznam ----------
+  function visibleMails() {
+    return sorted().filter((m) => (filter === "all" || !m.read) &&
+      (!q || (m.from + " " + m.address + " " + m.subject).toLowerCase().includes(q)));
+  }
+  function renderList() {
+    for (const id of [...selMails]) if (!state.emails.some((m) => m.id === id)) selMails.delete(id);
+    const items = visibleMails();
+    const selAll = document.getElementById("mail-sel-all");
+    const delSelBtn = document.getElementById("del-sel-mails");
+    if (selAll) {
+      const visSel = items.filter((m) => selMails.has(m.id)).length;
+      selAll.checked = items.length > 0 && visSel === items.length;
+      selAll.indeterminate = visSel > 0 && visSel < items.length;
+    }
+    if (delSelBtn) {
+      delSelBtn.disabled = !selMails.size;
+      delSelBtn.innerHTML = icon("delete", "xs") + "Izbriši izbrana" + (selMails.size ? ` (${selMails.size})` : "");
+    }
+    const box = document.getElementById("mail-list");
+    if (!state.emails.length) {
+      box.innerHTML = `<div class="empty">${icon("forward_to_inbox")}<h3>Ni uvoženih sporočil</h3><p>${IMPORT_TEXT}</p>${importBtn()}</div>`;
+      return;
+    }
+    box.innerHTML = items.length ? items.map((m) => `
+      <div role="option" tabindex="0" class="mail-item${m.read ? "" : " unread"}" data-id="${esc(m.id)}" aria-selected="${m.id === selected}">
+        <input type="checkbox" class="mail-item-check" data-sel-mail="${esc(m.id)}" ${selMails.has(m.id) ? "checked" : ""} aria-label="Izberi ${esc(m.subject)}">
+        <div class="mail-item-main">
+          <div class="top"><span class="from">${m.read ? "" : '<span class="dot" aria-label="Neprebrano"></span>'}${esc(m.from)}</span>
+            <span class="mono muted small">${esc(m.date === today() && m.time ? m.time : m.date)}</span></div>
+          <div class="subj">${esc(m.subject)}</div>
+          <div class="prev">${m.attachments.length ? icon("attach_file", "xs") + " " + m.attachments.length + " · " : ""}${esc(m.body.replace(/\s+/g, " ").slice(0, 90))}</div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon mail-item-del" data-del-mail="${esc(m.id)}" title="Izbriši dokument" aria-label="Izbriši ${esc(m.subject)}">${icon("delete", "xs")}</button>
+      </div>`).join("")
+      : `<div class="empty">${icon("inbox")}<h3>Ni sporočil</h3><p>Spremenite iskanje ali filter.</p></div>`;
+  }
+
+  // ---------- Predogled ----------
+  function renderDetail() {
+    const box = document.getElementById("mail-detail");
+    const m = state.emails.find((x) => x.id === selected);
+    if (!m) {
+      box.innerHTML = state.emails.length
+        ? `<div class="empty">${icon("mail")}<h3>Izberite sporočilo</h3><p>Vsebina se prikaže tukaj.</p></div>`
+        : `<div class="card-body"><button type="button" class="big-drop" data-import>${icon("upload_file")}<b>Povlecite .eml datoteke sem</b><span class="muted small">ali kliknite za izbor · ena ali več datotek · do 25 MB</span></button>
+           <p class="muted small" style="margin-top:12px">V Outlooku sporočilo shranite z »Datoteka → Shrani kot«, v Thunderbirdu z »Shrani kot → Datoteka« (.eml). Gmail: »Več → Prenesi sporočilo«.</p></div>`;
+      return;
+    }
+    const pid = linkedProject(m), p = pid && project(pid);
+    box.innerHTML = `
+      <div class="card-head" style="align-items:flex-start">
+        <div style="min-width:0"><h2 style="font-size:17px;overflow-wrap:anywhere">${esc(m.subject)}</h2>
+          <dl class="mail-meta">
+            <dt>Od</dt><dd>${esc(m.from)}${m.address && m.address !== m.from ? ` &lt;${esc(m.address)}&gt;` : ""}</dd>
+            ${m.to ? `<dt>Za</dt><dd>${esc(m.to)}</dd>` : ""}
+            ${m.cc ? `<dt>Kp</dt><dd>${esc(m.cc)}</dd>` : ""}
+            <dt>Datum</dt><dd class="mono">${esc(m.date)} ${esc(m.time)}</dd>
+          </dl></div>
+        ${p ? `<a class="badge accent" href="${page(PAGES.projekt, "id=" + p.id)}">${icon("link")}${esc(p.name)}</a>`
+            : `<span class="badge neutral">${icon("link_off")}Ni povezano s projektom</span>`}
+      </div>
+      <div class="card-foot" style="border-top:0;border-bottom:1px solid var(--border)">
+        <button class="btn btn-primary" id="act-ai">${icon("smart_toy", "sm")}Pošlji v AI Asistenta</button>
+        <button class="btn" id="act-link">${icon("link", "sm")}Poveži s projektom</button>
+        <button class="btn" id="act-draft">${icon("edit_note", "sm")}Osnutek odgovora</button>
+        <button class="btn btn-ghost danger-txt" id="act-del" style="margin-left:auto">${icon("delete", "sm")}Izbriši dokument</button>
+      </div>
+      <div class="card-body">
+        <div class="mail-body">${m.body ? esc(m.body) : '<span class="muted">Sporočilo nima besedila.</span>'}</div>
+        ${m.attachments.length ? `<h3 class="label" style="margin-top:22px">Priloge (${m.attachments.length})</h3>
+          ${m.attachments.map((f) => `<div class="attach">${icon(ATT_IC(f), "sm file-ic")}<span class="mono" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis" title="${esc(f.name)}">${esc(f.name)}</span>
+            <span class="muted small">${typeof f.size === "number" ? fmtSize(f.size) : esc(f.size || "")}</span></div>`).join("")}
+          <p class="muted small" style="margin-top:8px">Priloge prebere AI Asistent, ko mu pošljete to sporočilo.</p>` : ""}
+      </div>
+      <div id="panel">${panel === "draft" ? draftHtml(m) : ""}</div>`;
+
+    box.querySelector("#act-ai").addEventListener("click", () => sendToAssistant(m));
+    box.querySelector("#act-link").addEventListener("click", () => doLink(m));
+    box.querySelector("#act-del").addEventListener("click", () => doRemove([m]));
+    box.querySelector("#act-draft").addEventListener("click", () => { panel = panel === "draft" ? null : "draft"; renderDetail(); const d = document.getElementById("draft"); if (d) d.focus(); });
+    const copy = box.querySelector("#copy-draft");
+    if (copy) copy.addEventListener("click", async () => {
+      const text = box.querySelector("#draft").value;
+      try { await navigator.clipboard.writeText(text); toast("Besedilo je kopirano."); }
+      catch (e) { box.querySelector("#draft").select(); toast("Označeno – kopirajte s Ctrl+C.", "info"); }
+    });
+  }
+
+  function draftHtml(m) {
+    const name = state.company.user.name;
+    const inquiry = /povpraševanj|ponudb/i.test(m.subject + " " + m.body);
+    const body = inquiry
+      ? "hvala za vaše povpraševanje. Ponudbo vam pripravimo v treh delovnih dneh.\n\nČe imate na voljo geodetski načrt in projektno nalogo, nam ju prosim pošljite – tako bo ponudba natančnejša."
+      : `hvala za vaše sporočilo »${m.subject}«. Prejeto smo pregledali in vas obvestimo, če bo treba kaj dopolniti.`;
+    return `<div class="card-body" style="border-top:1px solid var(--border)">
+      <label class="label" for="draft">${icon("edit_note", "xs")} Osnutek odgovora (uredite po potrebi)</label>
+      <textarea class="textarea" id="draft" rows="10">Pozdravljeni,\n\n${esc(body)}\n\nLep pozdrav,\n${esc(name)}\n${esc(state.company.name)}</textarea>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+        <button class="btn" id="copy-draft">${icon("content_copy", "sm")}Kopiraj besedilo</button>
+        <span class="muted small">Pošiljanje iz aplikacije ni vključeno. Besedilo prilepite v svoj poštni program.</span>
+      </div></div>`;
+  }
+
+  // ---------- Akcije ----------
+  function sendToAssistant(m) {
+    if (!m.fileId) return toast("To sporočilo nima shranjene .eml datoteke – uvozite ga znova.", "error");
+    try { localStorage.setItem("inpro-asst-import", JSON.stringify([m.fileId])); } catch (e) { /* */ }
+    m.read = true;
+    save().then(() => { location.href = page(PAGES.asistent); });
+  }
+
+  function doLink(m) {
+    if (!state.projects.length) {
+      return modal({ title: "Poveži s projektom", body: `<p>Ni še nobenega projekta. Najprej ustvarite projekt z gumbom <b>Nov projekt</b> zgoraj desno.</p>`,
+        actions: `<button class="btn" data-close>Zapri</button>` });
+    }
+    const current = linkedProject(m);
+    const dlg = modal({
+      title: "Poveži s projektom",
+      body: `<label class="label" for="link-sel">Projekt</label>
+        <select class="select" id="link-sel">${state.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === current ? "selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`).join("")}</select>
+        <p class="muted small" style="margin-top:10px">Sporočilo bo prikazano med povezanimi sporočili izbranega projekta.</p>`,
+      actions: `<button class="btn" data-close>Prekliči</button><button class="btn btn-primary" id="link-ok">${icon("link", "sm")}Poveži</button>`,
+    });
+    dlg.el.querySelector("#link-ok").addEventListener("click", () => {
+      const pid = dlg.el.querySelector("#link-sel").value;
+      m.project = pid; state.linked[m.id] = pid;
+      state.documents.forEach((d) => { if (d.fromMail === m.id) d.project = pid; });
+      save(); dlg.close(); renderDetail();
+      toast("Sporočilo je povezano s projektom " + project(pid).name + ".", "link");
+    });
+  }
+
+  function doRemove(list) {
+    const items = (Array.isArray(list) ? list : [list]).filter(Boolean);
+    if (!items.length) return;
+    const single = items.length === 1 ? items[0] : null;
+    confirmDelete({
+      title: single ? "Izbriši dokument" : "Izbriši izbrana sporočila",
+      body: single
+        ? `<p>Sporočilo »<b>${esc(single.subject)}</b>« bo trajno odstranjeno s seznama${single.fileId ? ", shranjena .eml datoteka pa izbrisana s strežnika" : ""}. Kopije v AI Asistentu ostanejo.</p>`
+        : `<p>Izbranih sporočil (<b>${items.length}</b>) ne bo več na seznamu ali na strežniku. Kopije v AI Asistentu ostanejo.</p>`,
+      okLabel: single ? "Izbriši" : `Izbriši (${items.length})`,
+      onConfirm: async () => {
+        const before = sorted();
+        const delIds = new Set(items.map((x) => x.id));
+        const curIdx = selected ? before.findIndex((x) => x.id === selected) : -1;
+        await deleteEmails(items.map((x) => x.id));
+        items.forEach((x) => selMails.delete(x.id));
+        if (selected && delIds.has(selected)) {
+          const remaining = sorted();
+          const next = (curIdx >= 0 && before.slice(curIdx + 1).find((x) => !delIds.has(x.id))) || remaining[0] || null;
+          selected = next ? next.id : null;
+          panel = null;
+          history.replaceState(null, "", selected ? "?id=" + selected : location.pathname);
+        }
+        renderList(); renderDetail();
+        toast(single ? "Sporočilo je izbrisano." : `Izbrisanih sporočil: ${items.length}.`, "delete");
+      },
+    });
+  }
+
+  function select(id) {
+    selected = id; panel = null;
+    const m = state.emails.find((x) => x.id === id);
+    if (m && !m.read) { m.read = true; save(); }
+    history.replaceState(null, "", "?id=" + id);
+    renderList(); renderDetail();
+    if (window.innerWidth < 1100) document.getElementById("mail-detail").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  document.getElementById("mail-list").addEventListener("click", (e) => {
+    if (e.target.closest("[data-sel-mail]")) return;
+    const delBtn = e.target.closest("[data-del-mail]");
+    if (delBtn) {
+      const m = state.emails.find((x) => x.id === delBtn.dataset.delMail);
+      if (m) doRemove([m]);
+      return;
+    }
+    const b = e.target.closest(".mail-item"); if (b) select(b.dataset.id);
+  });
+  document.getElementById("mail-list").addEventListener("change", (e) => {
+    const id = e.target.dataset && e.target.dataset.selMail;
+    if (!id) return;
+    e.target.checked ? selMails.add(id) : selMails.delete(id);
+    renderList();
+  });
+  document.getElementById("mail-list").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    if (e.target.closest("input,button")) return;
+    const b = e.target.closest(".mail-item");
+    if (b) { e.preventDefault(); select(b.dataset.id); }
+  });
+  document.getElementById("mail-sel-all").addEventListener("change", (e) => {
+    visibleMails().forEach((m) => e.target.checked ? selMails.add(m.id) : selMails.delete(m.id));
+    renderList();
+  });
+  document.getElementById("del-sel-mails").addEventListener("click", () => {
+    doRemove(state.emails.filter((m) => selMails.has(m.id)));
+  });
+  document.getElementById("mail-q").addEventListener("input", (e) => { q = e.target.value.trim().toLowerCase(); renderList(); });
+  document.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
+    filter = b.dataset.f;
+    document.querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    renderList();
+  }));
+
+  if (selected) select(selected);
+  else if (window.innerWidth >= 1100 && state.emails.length) select(sorted()[0].id);
+  else { renderList(); renderDetail(); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projekt · INPRO GROUP | Projektna dokumentacija</title>
+  <script>try{var t=localStorage.getItem("inpro-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block" rel="stylesheet">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../app.css">
+</head>
+<body data-page="projekt">
+<div class="shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-col">
+    <header class="topbar" id="topbar"></header>
+    <main class="page" id="page"></main>
+  </div>
+</div>
+<script src="../data.js"></script>
+<script src="../app.js"></script>
+<script>
+INPRO.ready.then(function () {
+  const { state, save, esc, icon, page, PAGES, badge, project, fieldsOf, checklistOf, completeness, param, toast, today, eur,
+    modal, download, makePdf, demoDocPdf, confirmDelete, deleteDocuments, deleteEmails, deleteOffers, deleteProject, isArchived, archiveProject, unarchiveProject } = INPRO;
+  if (!state.projects.length) {
+    document.getElementById("page").innerHTML = `<section class="card"><div class="empty">${INPRO.icon("folder_open")}<h3>Še ni projektov</h3>
+      <p>Ustvarite prvi projekt in vanj naložite dokumente.</p><button type="button" class="btn btn-primary" style="margin-top:14px" data-action="new-project">${INPRO.icon("add", "sm")}Nov projekt</button></div></section>`;
+    return;
+  }
+  const firstActive = state.projects.find((x) => !isArchived(x)) || state.projects[0];
+  const pid = project(param("id")) ? param("id") : firstActive.id;
+  const p = project(pid);
+  const TABS = [["podatki", "Podatki"], ["seznam", "Kontrolni seznam"], ["dokumenti", "Dokumenti"], ["eposta", "E-pošta"], ["dokumentacija", "Ponudbe / Dokumentacija"]];
+  let tab = TABS.some((t) => t[0] === param("tab")) ? param("tab") : "podatki";
+  let editing = null;
+  const selDocs = new Set();
+
+  document.title = p.name + " · INPRO GROUP | Projektna dokumentacija";
+  const docs = () => state.documents.filter((d) => d.project === pid);
+  const mails = () => state.emails.filter((m) => (m.project || state.linked[m.id]) === pid);
+  const offers = () => state.offers.filter((o) => o.project === pid);
+  const isPdf = (d) => (!d.ext && !/\.docx?$/i.test(d.name || "")) || d.ext === "pdf" || /\.pdf$/i.test(d.name || "");
+
+  function renderHead() {
+    const pc = completeness(pid);
+    const archived = isArchived(p);
+    return `
+    ${archived ? `<div class="callout info" style="margin-bottom:14px">${icon("archive", "sm")}<span>Ta projekt je <b>arhiviran</b> in ni prikazan na privzetem seznamu aktivnih projektov.</span></div>` : ""}
+    <section class="card">
+      <div class="card-body" style="display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start">
+        <div style="min-width:0">
+          <div class="muted small"><a class="link" href="${page(PAGES.pregled)}">Projekti</a> / <span class="mono">${esc(p.id)}</span></div>
+          <h1 style="font-size:22px;font-weight:650;letter-spacing:-.02em;margin-top:4px">${esc(p.name)}</h1>
+          <dl class="kv kv-4">
+            <dt>Naročnik</dt><dd>${esc(p.client)}</dd><dt>Lokacija</dt><dd>${esc(p.location)}</dd>
+            <dt>Vrsta</dt><dd>${esc(p.type)}</dd><dt>Izvajalec</dt><dd>${esc(state.company.name)}</dd>
+          </dl>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px">
+          ${badge(p.status)}
+          <div class="progress"><span class="muted small">Popolnost</span><div class="progress-bar"><span style="width:${pc}%"></span></div><span class="mono">${pc} %</span></div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+            <label class="sr-only" for="prj-switch">Zamenjaj projekt</label>
+            <select class="select" id="prj-switch" style="width:auto;height:32px;font-size:13px">
+              ${state.projects.map((x) => `<option value="${x.id}" ${x.id === pid ? "selected" : ""}>${esc(x.name)}${isArchived(x) ? " (arhivirano)" : ""}</option>`).join("")}</select>
+            ${archived
+              ? `<button type="button" class="btn btn-sm" id="unarchive-project-btn" title="Ponovno odpri projekt iz arhiva">${icon("unarchive", "xs")}Ponovno odpri</button>`
+              : `<button type="button" class="btn btn-ghost btn-sm" id="archive-project-btn" title="Arhiviraj projekt">${icon("archive", "xs")}Arhiviraj projekt</button>`}
+            <button type="button" class="btn btn-ghost btn-sm danger-txt" id="del-project-btn" title="Izbriši projekt">${icon("delete", "xs")}Izbriši projekt</button>
+          </div>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">
+        ${TABS.map(([id, label]) => { const n = id === "dokumenti" ? docs().length : id === "eposta" ? mails().length : id === "dokumentacija" ? offers().length : null;
+          return `<button class="tab" role="tab" data-tab="${id}" aria-selected="${id === tab}">${label}${n != null ? ` <span class="n">${n}</span>` : ""}</button>`; }).join("")}
+      </div>
+    </section>`;
+  }
+
+  function tabPodatki() {
+    const f = fieldsOf(pid);
+    const miss = f.filter((x) => x.status === "Manjka").length, chk = f.filter((x) => x.status === "Preveri").length;
+    const clash = f.filter((x) => x.status === "Neskladje").length;
+    return `${clash ? `<div class="callout danger">${icon("report", "sm")}<span>Neskladje v podatkih: <b>${clash}</b>. Dokumenti navajajo različne vrednosti – izberite pravo ali jo vnesite ročno.</span></div>` : ""}
+      ${miss || chk ? `<div class="callout warn">${icon("warning", "sm")}<span>${[miss ? `Manjka podatkov: <b>${miss}</b>` : "", chk ? `Za preverjanje: <b>${chk}</b>` : ""].filter(Boolean).join(" · ")}. Kliknite <b>Potrdi</b> ali <b>Popravi</b>.</span></div>`
+      : clash ? "" : `<div class="callout info">${icon("check_circle", "sm")}<span>Vsi podatki so potrjeni.</span></div>`}
+      <section class="card"><div class="table-wrap"><table class="table">
+        <thead><tr><th>Polje</th><th>Vrednost</th><th>Vir</th><th>Status</th><th class="actions"><span class="sr-only">Dejanja</span></th></tr></thead>
+        <tbody>${f.map((x) => x.key === editing ? `
+          <tr><td><b>${esc(x.label)}</b></td>
+            <td colspan="3"><input class="input${x.mono ? " mono" : ""}" id="edit-input" value="${esc(x.value)}" aria-label="${esc(x.label)}" placeholder="Vnesite vrednost"></td>
+            <td class="actions"><button class="btn btn-primary btn-sm" data-save="${x.key}">Shrani</button> <button class="btn btn-ghost btn-sm" data-cancel>Prekliči</button></td></tr>` : `
+          <tr><td><b>${esc(x.label)}</b></td>
+            <td>${x.value ? `<span class="${x.mono ? "mono" : ""}">${esc(x.value)}</span>` : '<span class="muted">—</span>'}
+              ${x.note ? `<div class="small" style="color:${x.status === "Neskladje" ? "var(--danger)" : "var(--warn)"}">${icon("info", "xs")} ${esc(x.note)}</div>` : ""}</td>
+            <td class="muted small">${esc(x.source)}</td><td>${badge(x.status)}</td>
+            <td class="actions">
+              ${x.conflict ? `<button class="btn btn-sm" data-use="${x.key}" title="Uporabi vrednost iz novega dokumenta">Uporabi <span class="mono">${esc(x.conflict)}</span></button>` : ""}
+              ${x.value && x.status !== "Potrjeno" ? `<button class="btn btn-sm" data-ok="${x.key}" title="Potrdi trenutno vrednost">${icon("check", "xs")}Potrdi</button>` : ""}
+              <button class="btn btn-sm" data-edit="${x.key}">${icon("edit", "xs")}Popravi</button></td></tr>`).join("")}
+        </tbody></table></div></section>`;
+  }
+
+  function tabSeznam() {
+    const c = checklistOf(pid), done = c.filter((x) => x.done).length;
+    return `<section class="card">
+      <div class="card-head"><h2>Kontrolni seznam</h2>
+        <div class="progress"><div class="progress-bar"><span style="width:${c.length ? Math.round(done / c.length * 100) : 0}%"></span></div><span class="mono muted">${done}/${c.length}</span></div></div>
+      ${c.map((x, i) => `<label class="check-row${x.done ? " done" : ""}"><span class="check"><input type="checkbox" data-check="${i}" ${x.done ? "checked" : ""}></span>
+        <span class="row-main row-title" style="font-weight:500">${esc(x.label)}</span>${x.done ? badge("Potrjeno") : badge("Manjka")}</label>`).join("")}
+    </section>`;
+  }
+
+  function tabDokumenti() {
+    const d = docs();
+    for (const id of [...selDocs]) if (!d.some((x) => x.id === id)) selDocs.delete(id);
+    const allChecked = d.length > 0 && d.every((x) => selDocs.has(x.id));
+    return `<section class="card">
+      <div class="card-head" style="flex-wrap:wrap;gap:8px"><h2>Dokumenti projekta</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          ${d.length ? `<label class="small muted" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin-right:4px"><input type="checkbox" class="doc-row-check" id="sel-all-docs" ${allChecked ? "checked" : ""}>Izberi vse</label>` : ""}
+          <button type="button" class="btn btn-ghost btn-sm danger-txt" id="del-sel-docs" ${selDocs.size ? "" : "disabled"}>${icon("delete", "xs")}Izbriši izbrane${selDocs.size ? ` (${selDocs.size})` : ""}</button>
+          <a class="btn btn-sm" href="${page(PAGES.dokumenti, "project=" + pid)}">Vsi dokumenti</a>
+          <button class="btn btn-primary btn-sm" id="merge-all" ${d.length ? "" : "disabled"}>${icon("picture_as_pdf", "xs")}Združi v PDF</button></div></div>
+      ${d.length ? `<ul class="rows">${d.map((x) => `<li>
+        <input type="checkbox" class="doc-row-check" data-sel-doc="${x.id}" ${selDocs.has(x.id) ? "checked" : ""} aria-label="Izberi ${esc(x.name)}">
+        ${icon(isPdf(x) ? "picture_as_pdf" : "article", "file-ic")}
+        <div class="row-main"><div class="mono" style="font-weight:500">${esc(x.name)}</div><div class="row-sub">${esc(x.kind)} · ${x.pages || 0} str. · <span class="mono">${esc(x.date)}</span></div></div>
+        ${badge(x.status)}
+        <div style="display:flex;gap:4px;align-items:center">
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" data-pv-doc="${x.id}" title="Predogled" aria-label="Predogled ${esc(x.name)}">${icon("visibility", "sm")}</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" data-dl-doc="${x.id}" title="Prenesi" aria-label="Prenesi ${esc(x.name)}">${icon("download", "sm")}</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-del-doc="${x.id}" title="Izbriši dokument" aria-label="Izbriši ${esc(x.name)}">${icon("delete", "sm")}</button>
+        </div></li>`).join("")}</ul>` : `<div class="empty">${icon("folder_off")}<h3>Ni dokumentov</h3><p>Naložite PDF ali Word v zavihku Dokumenti.</p></div>`}
+    </section>`;
+  }
+
+  function tabEposta() {
+    const m = mails();
+    return `<section class="card"><div class="card-head"><h2>Povezana sporočila</h2><a class="btn btn-sm" href="${page(PAGES.eposta)}">Odpri e-pošto</a></div>
+      ${m.length ? `<ul class="rows">${m.map((x) => `<li><span class="row-icon accent">${icon(x.read ? "drafts" : "mark_email_unread", "sm")}</span>
+        <div class="row-main"><div class="row-title">${esc(x.subject)}</div><div class="row-sub">${esc(x.from)} · <span class="mono">${esc(x.date)}</span></div></div>
+        <a class="btn btn-sm" href="${page(PAGES.eposta, "id=" + x.id)}">Odpri</a>
+        <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-del-mail="${x.id}" title="Izbriši sporočilo" aria-label="Izbriši sporočilo ${esc(x.subject)}">${icon("delete", "sm")}</button></li>`).join("")}</ul>`
+        : `<div class="empty">${icon("mail")}<h3>Ni povezanih sporočil</h3><p>Sporočilo povežete v zavihku E-pošta.</p></div>`}</section>`;
+  }
+
+  function tabDokumentacija() {
+    const o = offers();
+    const sum = (x) => x.items.some((i) => i.price == null) ? null : x.items.reduce((s, i) => s + Number(i.price || 0), 0);
+    return `<section class="card"><div class="card-head"><h2>Ponudbe</h2>
+        <a class="btn btn-primary btn-sm" href="${page(PAGES.dokumentacija, "project=" + pid + "&type=Ponudba")}">${icon("add", "xs")}Nova ponudba</a></div>
+      ${o.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Številka</th><th>Datum</th><th>Status</th><th class="num">Znesek brez DDV</th><th></th></tr></thead><tbody>
+        ${o.map((x) => `<tr><td class="mono">${esc(x.id)}</td><td class="mono muted">${esc(x.date)}</td><td>${badge(x.status)}</td>
+          <td class="num mono">${sum(x) == null ? '<span class="muted">Cene niso vnesene</span>' : eur(sum(x))}</td>
+          <td class="actions"><a class="btn btn-sm" href="${page(PAGES.dokumentacija, "project=" + pid + "&type=Ponudba")}">Odpri</a>
+            <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-del-offer="${x.id}" title="Izbriši dokument" aria-label="Izbriši ponudbo ${esc(x.id)}">${icon("delete", "sm")}</button></td></tr>`).join("")}</tbody></table></div>`
+        : `<div class="empty">${icon("request_quote")}<h3>Ni ponudb</h3></div>`}
+    </section>
+    <section class="card"><div class="card-head"><h2>Projektna dokumentacija</h2></div>
+      <div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap">
+        ${["DGD", "PZI", "PID"].map((t) => {
+          const hasDraft = state.texts[pid + "|" + t] != null;
+          return `<div style="display:inline-flex;gap:4px;align-items:center">
+            <a class="btn" href="${page(PAGES.dokumentacija, "project=" + pid + "&type=" + t)}">${icon("edit_document", "sm")}Pripravi ${t}</a>
+            ${hasDraft ? `<button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-del-draft="${t}" title="Izbriši shranjeni osnutek ${t}" aria-label="Izbriši osnutek ${t}">${icon("delete", "sm")}</button>` : ""}
+          </div>`;
+        }).join("")}
+      </div></section>`;
+  }
+
+  function render() {
+    const body = { podatki: tabPodatki, seznam: tabSeznam, dokumenti: tabDokumenti, eposta: tabEposta, dokumentacija: tabDokumentacija }[tab]();
+    document.getElementById("page").innerHTML = renderHead() + `<div role="tabpanel" style="display:flex;flex-direction:column;gap:16px">${body}</div>`;
+    const inp = document.getElementById("edit-input");
+    if (inp) { inp.focus(); inp.select(); }
+  }
+
+  /** Ročna potrditev / popravek polja. value === undefined pomeni »potrdi trenutno vrednost«. */
+  function setField(key, value, source) {
+    const f = fieldsOf(pid).find((x) => x.key === key);
+    const v = value === undefined ? f.value : value.trim();
+    if (value !== undefined || source) f.source = source || "Ročni vnos " + today();
+    f.value = v; f.status = v ? "Potrjeno" : "Manjka"; delete f.note; delete f.conflict; delete f.conflictSource;
+    let msg = v ? `»${f.label}« je potrjeno.` : `»${f.label}« je prazno.`;
+    if (INPRO.settleConflicts(pid)) msg += " Neskladje je razrešeno.";
+    p.updated = today(); editing = null; save(); render(); toast(msg);
+  }
+  const saveField = (key) => setField(key, document.getElementById("edit-input").value);
+
+  function demoFile(d) {
+    const n = Math.min(d.pages || 1, 12);
+    return makePdf(Array.from({ length: n }, (_, i) => demoDocPdf(d, i + 1, d.pages || 1)));
+  }
+  async function downloadProjectDoc(d) {
+    if (d.fileId) {
+      if (INPRO.storageMode() === "browser") {
+        const blob = await INPRO.getLocalFileBlob(d.fileId);
+        if (blob) { download(blob, d.name); toast("Prenos: " + d.name, "download"); return; }
+      }
+      const a = document.createElement("a"); a.href = "/api/files/" + d.fileId; a.download = d.name;
+      document.body.appendChild(a); a.click(); a.remove();
+    } else download(demoFile(d), d.name);
+    toast("Prenos: " + d.name, "download");
+  }
+  async function previewProjectDoc(d) {
+    let localUrl = null;
+    if (d.fileId && INPRO.storageMode() === "browser") {
+      const blob = await INPRO.getLocalFileBlob(d.fileId);
+      if (blob) localUrl = URL.createObjectURL(blob);
+    }
+    const srcUrl = localUrl || (d.fileId ? "/api/files/" + encodeURIComponent(d.fileId) : "");
+    const dlg = modal({
+      title: d.name, wide: true,
+      body: d.fileId
+        ? (isPdf(d)
+            ? `<iframe src="${srcUrl}#navpanes=0&view=FitH" title="${esc(d.name)}" style="width:100%;height:68vh;border:1px solid var(--border);border-radius:10px;background:var(--bg)"></iframe>`
+            : `<div class="paper" style="min-height:220px"><div class="p-head"><span class="p-brand">INPRO GROUP d.o.o.</span><span style="color:#64748B">Naložen dokument</span></div>
+                 <h3>${esc(d.kind)}</h3><div class="mono" style="color:#64748B;margin-bottom:16px">${esc(d.name)}</div>
+                 <table><tr><td>Projekt</td><td>${esc(p.name)}</td></tr><tr><td>Datum</td><td class="mono">${esc(d.date)}</td></tr><tr><td>Status</td><td>${esc(d.status)}</td></tr></table></div>`)
+        : `<div class="paper" style="min-height:320px"><div class="p-head"><span class="p-brand">INPRO GROUP d.o.o.</span><span style="color:#64748B">Demo dokument</span></div>
+             <h3>${esc(d.kind)}</h3><div class="mono" style="color:#64748B;margin-bottom:16px">${esc(d.name)}</div>
+             <table><tr><td>Projekt</td><td>${esc(p.name)}</td></tr><tr><td>Datum</td><td class="mono">${esc(d.date)}</td></tr><tr><td>Strani</td><td class="mono">${d.pages || 1}</td></tr></table></div>`,
+      actions: `<button type="button" class="btn btn-ghost danger-txt" id="pdoc-del" style="margin-right:auto">${icon("delete", "sm")}Izbriši dokument</button>
+        ${d.fileId ? `<a class="btn" href="${srcUrl}" target="_blank" rel="noopener">${icon("open_in_new", "sm")}Odpri v novem zavihku</a>` : ""}
+        <button type="button" class="btn btn-primary" id="pdoc-dl">${icon("download", "sm")}Prenesi</button>`,
+    });
+    if (localUrl) {
+      const obs = new MutationObserver(() => {
+        if (!document.body.contains(dlg.el)) { INPRO.revokeBlobUrl(localUrl); obs.disconnect(); }
+      });
+      obs.observe(document.body, { childList: true });
+    }
+    dlg.el.querySelector("#pdoc-dl").addEventListener("click", () => downloadProjectDoc(d));
+    dlg.el.querySelector("#pdoc-del").addEventListener("click", () => { dlg.close(); removeProjectDocs([d]); });
+  }
+  function removeProjectDocs(list) {
+    const items = (list || []).filter(Boolean);
+    if (!items.length) return;
+    const single = items.length === 1 ? items[0] : null;
+    confirmDelete({
+      title: single ? "Izbriši dokument" : "Izbriši izbrane dokumente",
+      body: single
+        ? `<p>Dokument »<b>${esc(single.name)}</b>« bo trajno izbrisan iz projekta in seznama dokumentov${single.fileId ? " ter s strežnika" : ""}.</p>`
+        : `<p>Izbranih dokumentov (<b>${items.length}</b>) ne bo več v projektu ali na seznamu dokumentov.</p>`,
+      okLabel: single ? "Izbriši" : `Izbriši (${items.length})`,
+      onConfirm: async () => {
+        const res = await deleteDocuments(items.map((x) => x.id));
+        items.forEach((x) => selDocs.delete(x.id));
+        render();
+        toast(single ? "Dokument je izbrisan." : `Izbrisanih dokumentov: ${res.count}.`, "delete");
+      },
+    });
+  }
+
+  const main = document.getElementById("page");
+  main.addEventListener("click", async (e) => {
+    if (e.target.closest("#archive-project-btn")) {
+      const dlg = modal({
+        title: "Arhiviraj projekt",
+        body: `<p>Projekt »<b>${esc(p.name)}</b>« bo premaknjen pod zavihek <b>Arhivirano</b>. Dokumenti ostanejo shranjeni in projekt lahko kadarkoli ponovno odprete.</p>`,
+        actions: `<button type="button" class="btn" data-close>Prekliči</button><button type="button" class="btn btn-primary" id="arch-ok">${icon("archive", "sm")}Arhiviraj</button>`,
+      });
+      dlg.el.querySelector("#arch-ok").addEventListener("click", async (ev) => {
+        ev.currentTarget.disabled = true;
+        try {
+          await archiveProject(pid);
+          dlg.close();
+          render();
+          toast("Projekt je arhiviran.", "archive");
+        } catch (err) {
+          ev.currentTarget.disabled = false;
+          toast((err && err.message) || "Arhiviranje ni uspelo.", "error");
+        }
+      });
+      return;
+    }
+    if (e.target.closest("#unarchive-project-btn")) {
+      try {
+        await unarchiveProject(pid);
+        render();
+        toast("Projekt je ponovno odprt iz arhiva.", "unarchive");
+      } catch (err) {
+        toast((err && err.message) || "Ponovno odpiranje ni uspelo.", "error");
+      }
+      return;
+    }
+    if (e.target.closest("#del-project-btn")) {
+      const dc = docs().length, oc = offers().length;
+      confirmDelete({
+        title: "Izbriši projekt",
+        body: `<p>Projekt »<b>${esc(p.name)}</b>« bo trajno izbrisan${dc || oc ? ` skupaj z ${dc} dokumenti in ${oc} ponudbami` : ""}.</p>`,
+        okLabel: "Izbriši projekt",
+        onConfirm: async () => {
+          await deleteProject(pid);
+          location.href = page(PAGES.pregled);
+        },
+      });
+      return;
+    }
+    const t = e.target.closest("[data-tab]");
+    if (t) { tab = t.dataset.tab; editing = null; history.replaceState(null, "", `?id=${pid}&tab=${tab}`); render(); return; }
+    const ed = e.target.closest("[data-edit]"); if (ed) { editing = ed.dataset.edit; render(); return; }
+    const sv = e.target.closest("[data-save]"); if (sv) { saveField(sv.dataset.save); return; }
+    const ok = e.target.closest("[data-ok]"); if (ok) { setField(ok.dataset.ok); return; }
+    const use = e.target.closest("[data-use]");
+    if (use) { const f = fieldsOf(pid).find((x) => x.key === use.dataset.use); setField(f.key, f.conflict, f.conflictSource || "Dokument"); return; }
+    if (e.target.closest("[data-cancel]")) { editing = null; render(); return; }
+    if (e.target.closest("#merge-all")) { state.merge = docs().map((d) => d.id); save().then(() => { location.href = page(PAGES.zdruzi); }); return; }
+    if (e.target.closest("#del-sel-docs")) { removeProjectDocs(docs().filter((x) => selDocs.has(x.id))); return; }
+    const pvDoc = e.target.closest("[data-pv-doc]");
+    if (pvDoc) { const d = docs().find((x) => x.id === pvDoc.dataset.pvDoc); if (d) previewProjectDoc(d); return; }
+    const dlDoc = e.target.closest("[data-dl-doc]");
+    if (dlDoc) { const d = docs().find((x) => x.id === dlDoc.dataset.dlDoc); if (d) downloadProjectDoc(d); return; }
+    const delDoc = e.target.closest("[data-del-doc]");
+    if (delDoc) { const d = docs().find((x) => x.id === delDoc.dataset.delDoc); if (d) removeProjectDocs([d]); return; }
+    const delMail = e.target.closest("[data-del-mail]");
+    if (delMail) {
+      const m = mails().find((x) => x.id === delMail.dataset.delMail);
+      if (m) confirmDelete({
+        title: "Izbriši dokument",
+        body: `<p>E-poštno sporočilo »<b>${esc(m.subject)}</b>« bo trajno izbrisano s seznama in iz projekta.</p>`,
+        onConfirm: async () => { await deleteEmails([m.id]); render(); toast("Sporočilo je izbrisano.", "delete"); },
+      });
+      return;
+    }
+    const delOffer = e.target.closest("[data-del-offer]");
+    if (delOffer) {
+      const o = offers().find((x) => x.id === delOffer.dataset.delOffer);
+      if (o) confirmDelete({
+        title: "Izbriši dokument",
+        body: `<p>Ponudba »<b>${esc(o.id)}</b>« bo trajno izbrisana iz projekta.</p>`,
+        onConfirm: async () => { await deleteOffers([o.id], { clearText: true }); render(); toast("Ponudba je izbrisana.", "delete"); },
+      });
+      return;
+    }
+    const delDraft = e.target.closest("[data-del-draft]");
+    if (delDraft) {
+      const kind = delDraft.dataset.delDraft;
+      confirmDelete({
+        title: "Izbriši dokument",
+        body: `<p>Shranjeni osnutek dokumenta <b>${esc(kind)}</b> za projekt »<b>${esc(p.name)}</b>« bo izbrisan.</p>`,
+        onConfirm: async () => {
+          delete state.texts[pid + "|" + kind];
+          await save(); render();
+          toast(`Osnutek ${kind} je izbrisan.`, "delete");
+        },
+      });
+      return;
+    }
+  });
+  main.addEventListener("keydown", (e) => {
+    if (e.target.id !== "edit-input") return;
+    if (e.key === "Enter") saveField(editing);
+    if (e.key === "Escape") { e.stopPropagation(); editing = null; render(); }
+  });
+  main.addEventListener("change", (e) => {
+    if (e.target.id === "prj-switch") { location.href = page(PAGES.projekt, "id=" + e.target.value + "&tab=" + tab); return; }
+    if (e.target.id === "sel-all-docs") {
+      docs().forEach((x) => e.target.checked ? selDocs.add(x.id) : selDocs.delete(x.id));
+      render(); return;
+    }
+    if (e.target.dataset.selDoc != null) {
+      const id = e.target.dataset.selDoc;
+      e.target.checked ? selDocs.add(id) : selDocs.delete(id);
+      render(); return;
+    }
+    if (e.target.dataset.check != null) {
+      checklistOf(pid)[e.target.dataset.check].done = e.target.checked;
+      p.updated = today(); save(); render();
+    }
+  });
+  render();
+});
+</script>
+</body>
+</html>

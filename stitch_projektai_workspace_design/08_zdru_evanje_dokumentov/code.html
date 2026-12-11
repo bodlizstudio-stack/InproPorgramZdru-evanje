@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Združevanje PDF · INPRO GROUP | Projektna dokumentacija</title>
+  <script>try{var t=localStorage.getItem("inpro-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block" rel="stylesheet">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../app.css">
+</head>
+<body data-page="zdruzi">
+<div class="shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-col">
+    <header class="topbar" id="topbar"></header>
+    <main class="page" id="page" style="max-width:860px">
+      <div class="page-head">
+        <div><h1>Združevanje v PDF</h1><p>Dodajte datoteke, uredite vrstni red in prenesite en PDF. Izvirniki ostanejo nespremenjeni.</p></div>
+      </div>
+      <section class="card">
+        <div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <label class="sr-only" for="add-sel">Dodaj iz seznama dokumentov</label>
+          <select class="select" id="add-sel" style="flex:1;min-width:220px"></select>
+          <button class="btn" id="add-btn" type="button"><span class="ms sm" aria-hidden="true">playlist_add</span>Dodaj</button>
+          <button class="btn" id="pick-btn" type="button"><span class="ms sm" aria-hidden="true">upload_file</span>Z računalnika</button>
+          <input type="file" id="file-input" accept="application/pdf,.pdf" multiple hidden>
+        </div>
+      </section>
+      <section class="card" id="merge-card"></section>
+    </main>
+  </div>
+</div>
+<script src="../data.js"></script>
+<script src="../app.js"></script>
+<script>
+INPRO.ready.then(function () {
+  const { state, save, esc, icon, page, PAGES, project, toast, uploadPdf, fmtSize, today, postDownload, ascii, confirmDelete, deleteDocuments } = INPRO;
+  state.merge = state.merge.filter((id) => state.documents.some((d) => d.id === id));
+  const docs = () => state.merge.map((id) => state.documents.find((d) => d.id === id));
+  let fileName = null, dragFrom = null;
+
+  function defaultName() {
+    const first = docs()[0];
+    const p = first && project(first.project);
+    const slug = (s) => ascii(s).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    return p ? `${p.type}_${slug(p.name)}_zdruzeno.pdf` : "INPRO_zdruzeno.pdf";
+  }
+
+  function renderPicker() {
+    const free = state.documents.filter((d) => !state.merge.includes(d.id));
+    document.getElementById("add-sel").innerHTML = free.length
+      ? free.map((d) => `<option value="${d.id}">${esc(d.name)}${project(d.project) ? " – " + esc(project(d.project).name) : ""}</option>`).join("")
+      : `<option value="">Vsi dokumenti so že dodani</option>`;
+    document.getElementById("add-btn").disabled = !free.length;
+  }
+
+  function render() {
+    renderPicker();
+    const list = docs();
+    const card = document.getElementById("merge-card");
+    if (!list.length) {
+      card.innerHTML = `<div class="empty">${icon("picture_as_pdf")}<h3>Ni izbranih datotek</h3>
+        <p>Dodajte dokumente iz seznama zgoraj, z računalnika ali jih označite v zavihku Dokumenti.</p>
+        <a class="btn" style="margin-top:14px" href="${page(PAGES.dokumenti)}">Odpri Dokumenti</a></div>`;
+      fileName = null;
+      return;
+    }
+    if (fileName == null) fileName = defaultName();
+    const total = list.reduce((s, d) => s + (d.pages || 0), 0);
+    const demo = list.filter((d) => !d.fileId).length;
+    card.innerHTML = `
+      <div class="card-head"><h2>Vrstni red</h2><span class="muted small">${list.length} datotek · <span class="mono">${total}</span> strani · povlecite za premik</span></div>
+      <div id="order">${list.map((d, i) => `<div class="order-item" draggable="true" data-i="${i}">
+        ${icon("drag_indicator", "sm drag-handle")}<span class="order-n">${i + 1}</span>${icon("picture_as_pdf", "file-ic")}
+        <div class="row-main" style="min-width:0"><div class="mono" style="font-weight:500;overflow-wrap:anywhere">${esc(d.name)}</div>
+          <div class="muted small">${d.pages || "?"} str.${d.fileId ? "" : " · demo (nadomestna stran)"}</div></div>
+        <button class="btn btn-ghost btn-sm btn-icon" data-up="${i}" ${i === 0 ? "disabled" : ""} aria-label="Premakni gor" title="Gor">${icon("arrow_upward", "sm")}</button>
+        <button class="btn btn-ghost btn-sm btn-icon" data-down="${i}" ${i === list.length - 1 ? "disabled" : ""} aria-label="Premakni dol" title="Dol">${icon("arrow_downward", "sm")}</button>
+        <button class="btn btn-ghost btn-sm btn-icon" data-rm="${i}" aria-label="Odstrani iz vrstnega reda" title="Odstrani iz vrstnega reda">${icon("close", "sm")}</button>
+        <button type="button" class="btn btn-ghost btn-sm btn-icon danger-txt btn-del-icon" data-del-doc="${esc(d.id)}" aria-label="Izbriši ${esc(d.name)}" title="Izbriši dokument">${icon("delete", "sm")}</button>
+      </div>`).join("")}</div>
+      ${demo ? `<div class="card-body" style="padding-top:0"><div class="callout info">${icon("info", "sm")}<span>Demo dokumenti nimajo prave datoteke, zato se zanje doda ena nadomestna stran.</span></div></div>` : ""}
+      <div class="card-foot" style="align-items:flex-end">
+        <div style="flex:1;min-width:240px"><label class="label" for="pdf-name">Ime končne datoteke</label>
+          <input class="input mono" id="pdf-name" value="${esc(fileName)}"></div>
+        <button class="btn btn-primary" id="make-pdf">${icon("download", "sm")}Združi in prenesi PDF</button>
+      </div>`;
+  }
+
+  function move(i, j) { const m = state.merge; const [x] = m.splice(i, 1); m.splice(j, 0, x); save(); render(); }
+
+  const card = document.getElementById("merge-card");
+  card.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.up) move(+b.dataset.up, +b.dataset.up - 1);
+    else if (b.dataset.down) move(+b.dataset.down, +b.dataset.down + 1);
+    else if (b.dataset.rm) { state.merge.splice(+b.dataset.rm, 1); save(); render(); }
+    else if (b.dataset.delDoc) {
+      const doc = state.documents.find((x) => x.id === b.dataset.delDoc);
+      if (!doc) return;
+      confirmDelete({
+        title: "Izbriši dokument",
+        body: `<p>Dokument »<b>${esc(doc.name)}</b>« bo trajno izbrisan iz seznama dokumentov${doc.fileId ? " in s strežnika" : ""}.</p>`,
+        onConfirm: async () => {
+          await deleteDocuments([doc.id]);
+          render();
+          toast("Dokument je izbrisan.", "delete");
+        },
+      });
+    }
+    else if (b.id === "make-pdf") {
+      let name = (fileName || "").trim() || defaultName();
+      if (!/\.pdf$/i.test(name)) name += ".pdf";
+      b.disabled = true; b.innerHTML = icon("progress_activity", "sm spin") + "Združujem …";
+      try {
+        const items = docs().map((d) => ({ fileId: d.fileId, name: d.name, kind: d.kind, pages: d.pages, project: d.project }));
+        const saved = await postDownload("/api/merge", { name, items }, name);
+        toast("PDF je ustvarjen: " + saved, "picture_as_pdf");
+      } catch (err) { toast("Združevanje ni uspelo: " + err.message, "error"); }
+      b.disabled = false; b.innerHTML = icon("download", "sm") + "Združi in prenesi PDF";
+    }
+  });
+  card.addEventListener("input", (e) => { if (e.target.id === "pdf-name") fileName = e.target.value; });
+
+  // Povleci in spusti za vrstni red
+  card.addEventListener("dragstart", (e) => {
+    const it = e.target.closest(".order-item"); if (!it) return;
+    dragFrom = +it.dataset.i; it.classList.add("dragging"); e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(dragFrom));
+  });
+  card.addEventListener("dragover", (e) => {
+    const it = e.target.closest(".order-item"); if (!it || dragFrom == null) return;
+    e.preventDefault();
+    card.querySelectorAll(".drop-before").forEach((x) => x.classList.remove("drop-before"));
+    it.classList.add("drop-before");
+  });
+  card.addEventListener("drop", (e) => {
+    const it = e.target.closest(".order-item"); if (!it || dragFrom == null) return;
+    e.preventDefault();
+    let to = +it.dataset.i; const from = dragFrom; dragFrom = null;
+    if (from !== to) move(from, to);
+    else render();
+  });
+  card.addEventListener("dragend", () => { dragFrom = null; card.querySelectorAll(".dragging,.drop-before").forEach((x) => x.classList.remove("dragging", "drop-before")); });
+
+  // Dodajanje
+  document.getElementById("add-btn").addEventListener("click", () => {
+    const id = document.getElementById("add-sel").value;
+    if (id && !state.merge.includes(id)) { state.merge.push(id); save(); render(); }
+  });
+  const fileInput = document.getElementById("file-input");
+  document.getElementById("pick-btn").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", async () => {
+    const first = docs()[0];
+    for (const file of [...fileInput.files]) {
+      try {
+        const meta = await uploadPdf(file, first ? first.project : null);
+        const doc = { id: "f-" + meta.id, fileId: meta.id, filePath: meta.filePath, name: meta.name, project: first ? first.project : null,
+          kind: "Naložen dokument", pages: meta.pages, size: fmtSize(meta.size), date: today(), status: "Za pregled" };
+        state.documents.unshift(doc); state.merge.push(doc.id); save();
+        toast("Dodano: " + meta.name, "upload_file");
+      } catch (e) { toast(`${file.name}: ${e.message}`, "error"); }
+    }
+    fileInput.value = ""; render();
+  });
+  render();
+});
+</script>
+</body>
+</html>
