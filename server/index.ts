@@ -22,12 +22,12 @@ function purgeTempFolders(): { sessions: number; ocrFiles: number; cadJobs: numb
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".pdf": "application/pdf",
+  ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".pdf": "application/pdf",
 };
 // Javno dostopne so samo te mape in datoteke (nikoli .env.local, data/, server/ …)
 const PUBLIC_DIRS = ["stitch_projektai_workspace_design", "dokumenti", "e-posta", "podrobnosti-projekta", "pregled-dela",
   "projektna-dokumentacija", "zdruzevanje-dokumentov"];
-const PUBLIC_FILES = ["index.html", "favicon.svg"];
+const PUBLIC_FILES = ["index.html", "favicon.svg", "favicon.png", "favicon.ico"];
 
 type Res = http.ServerResponse;
 const json = (res: Res, status: number, body: unknown) => {
@@ -114,6 +114,7 @@ const safeReturnTo = (value: string): string => {
 
 function loginPage(next: string, error = ""): Buffer {
   return Buffer.from(`<!doctype html><html lang="sl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.png" type="image/png"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/favicon.png">
 <title>Prijava · INPRO GROUP</title><style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f8fafc;color:#0f172a;font:16px/1.5 system-ui,sans-serif}
 main{width:min(420px,calc(100% - 32px));padding:32px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 12px 36px #0f172a12}
@@ -121,7 +122,7 @@ h1{font-size:22px;margin:0 0 6px}p{color:#64748b;margin:0 0 20px}.error{color:#b
 label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}input{width:100%;height:44px;padding:0 12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
 button{width:100%;height:44px;margin-top:14px;border:0;border-radius:8px;background:#0f766e;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer}
 button:hover{background:#115e59} :focus-visible{outline:3px solid #14b8a6;outline-offset:2px}
-</style><main><h1>INPRO GROUP</h1><p>Za nadaljevanje vnesite dostopno kodo.</p>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
+</style><main><img src="/favicon.png" alt="INPRO 22" style="width:96px;height:96px;object-fit:contain;display:block;margin:0 auto 12px"><h1>INPRO GROUP</h1><p>Za nadaljevanje vnesite dostopno kodo.</p>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
 <form method="post" action="/api/auth/login"><input type="hidden" name="next" value="${escapeHtml(next)}">
 <label for="code">Dostopna koda</label><input id="code" name="code" type="password" autocomplete="current-password" required minlength="${minimumAccessCodeLength}" maxlength="256" autofocus>
 <button type="submit">Prijava</button></form></main></html>`, "utf8");
@@ -131,7 +132,7 @@ function sendLoginPage(res: Res, next: string, status = 200, error = "", head = 
   const body = loginPage(next, error);
   res.writeHead(status, {
     "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     "Content-Length": body.byteLength,
   });
   res.end(head ? undefined : body);
@@ -403,7 +404,10 @@ function isInside(base: string, target: string): boolean {
 }
 
 async function serveStatic(res: Res, pathname: string, head: boolean): Promise<void> {
-  const rel = pathname === "/" ? "index.html" : pathname === "/favicon.ico" ? "favicon.svg" : pathname.replace(/^\/+/, "");
+  const rel = pathname === "/" ? "index.html"
+    : pathname === "/favicon.ico" ? "favicon.ico"
+    : pathname === "/apple-touch-icon.png" ? "favicon.png"
+    : pathname.replace(/^\/+/, "");
   const parts = rel.split("/");
   const allowed = parts.every((s) => s && !s.startsWith(".")) &&
     (PUBLIC_FILES.includes(rel) || (parts.length > 1 && PUBLIC_DIRS.includes(parts[0])));
@@ -461,7 +465,7 @@ export async function handleRequest(req: http.IncomingMessage, res: Res): Promis
     // preverimo surovi naslov, ker new URL() poti z .. in \ že sam preoblikuje
     const safe = safePathname(req.url || "/");
     if (safe == null) return notFound(res);
-    if (safe !== "/favicon.ico" && !auth.hasSession(req)) {
+    if (safe !== "/favicon.ico" && safe !== "/favicon.png" && safe !== "/favicon.svg" && safe !== "/apple-touch-icon.png" && !auth.hasSession(req)) {
       const url = new URL(req.url || "/", "http://localhost");
       return sendLoginPage(res, safeReturnTo(safe + url.search), 200, "", req.method === "HEAD");
     }
