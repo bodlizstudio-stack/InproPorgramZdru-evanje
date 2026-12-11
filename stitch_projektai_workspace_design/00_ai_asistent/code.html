@@ -72,7 +72,7 @@
               <div class="pop up" id="quick-pop" hidden></div>
             </div>
             <label class="sr-only" for="prompt">Ukaz za AI asistenta</label>
-            <textarea id="prompt" rows="1" placeholder="Napišite, kaj želite narediti z datotekami …"></textarea>
+            <textarea id="prompt" rows="1" placeholder="Vprašajte AI asistenta ali napišite, kaj želite narediti (deluje tudi brez datotek) …"></textarea>
             <button type="button" class="depth-toggle thorough" id="depth-toggle" aria-pressed="true"></button>
             <button class="btn btn-primary send-btn" id="send" type="submit" aria-label="Pošlji"><span class="ms sm" aria-hidden="true">send</span></button>
           </form>
@@ -590,7 +590,7 @@ INPRO.ready.then(function () {
 
   /** Pošlje ukaz takoj – ali ga vstavi v polje, če ukaz še teče oziroma teče premor varčnega načina. */
   function ask(text) {
-    if (!files.length) { pendingTask = text; toast("Najprej dodajte datoteke – ukaz bo pripravljen v polju za sporočilo.", "upload_file"); pick("files"); return; }
+    if (!files.length && !chat.length && /preimenuj|združi|neskladj|priložen/i.test(text)) { pendingTask = text; toast("Najprej dodajte datoteke – ukaz bo pripravljen v polju za sporočilo.", "upload_file"); pick("files"); return; }
     const cooling = ai.mode === "gemini" && tier === "free" && live.summary && live.summary.cooldownUntil > Date.now();
     if (running || cooling) { $("prompt").value = text; autoGrow(); $("prompt").focus(); toast(running ? "Prejšnji ukaz se še zaključuje – nov ukaz je pripravljen v polju." : "Varčni način: počakajte nekaj sekund in pritisnite Pošlji.", "schedule"); return; }
     send(text);
@@ -847,8 +847,8 @@ INPRO.ready.then(function () {
     $("clear-chat").hidden = !chat.length;
     if (chat.length) el.innerHTML = `<div class="chat-list">${chat.map((m, i) => renderMsg(m, i, false)).join("")}<div class="chat-anchor" id="chat-anchor" aria-hidden="true"></div></div>`;
     else if (!files.length) el.innerHTML = `<div class="welcome">
-        <h2>Kaj želite narediti z dokumenti?</h2>
-        <p class="muted">Dodajte dokumente, AI asistent jih pregleda in vam pripravi urejene datoteke za prenos.</p>
+        <h2>Kako vam lahko pomagam?</h2>
+        <p class="muted">Napišite vprašanje ali ukaz spodaj – deluje tudi brez datotek. Če dodate dokumente, jih AI pregleda in pripravi urejene datoteke.</p>
         <button type="button" class="big-drop" data-pick="files">
           ${icon("upload_file")}<b>Povleci mapo, ZIP ali dokumente sem</b>
           <span class="muted small">ali kliknite za izbiro · PDF, Word (.docx, .doc), Excel, CSV, TXT, e-pošta, slike · do 25 MB</span></button>
@@ -904,7 +904,9 @@ INPRO.ready.then(function () {
   function summaryText(s) {
     const readCount = (s.local || 0) + (s.ocr || 0);
     const modeTag = s.depth === "thorough" ? "Temeljit pregled" : "Hitri pregled";
-    let t = `${modeTag} končan v ${sec(s.seconds * 1000)} s · Pregledano: ${plural(readCount, DAT)}` + (s.skipped ? ` (${s.skipped} preskočeno)` : "");
+    let t = readCount === 0 && !s.skipped
+      ? `Odgovor končan v ${sec(s.seconds * 1000)} s · Brez priloženih datotek`
+      : `${modeTag} končan v ${sec(s.seconds * 1000)} s · Pregledano: ${plural(readCount, DAT)}` + (s.skipped ? ` (${s.skipped} preskočeno)` : "");
     if (ai.mode !== "gemini") return t + " · Osnovni način";
     const left = Math.ceil(((s.cooldownUntil || 0) - Date.now()) / 1000);
     return t + (tier === "free" && s.tier === "free" && left > 0 ? ` · Naslednji ukaz čez ${left} s` : " · Pripravljeno");
@@ -1025,21 +1027,21 @@ INPRO.ready.then(function () {
   async function send(text) {
     text = String(text || "").trim();
     if (!text || running) return;
-    if (!files.length) { toast("Najprej dodajte datoteke.", "info"); return; }
     const sel = selFiles();
-    if (!sel.length) { toast("Vključite vsaj eno datoteko (klik na oznako datoteke nad vnosnim poljem).", "info"); return; }
+    const hasFiles = sel.length > 0;
     tier = INPRO.tier(); depth = INPRO.depth(); live.tier = tier;
     running = true; $("send").disabled = true; $("prompt").value = ""; autoGrow();
     const history = chat.filter((m) => m.role !== "error").slice(-6).map((m) => ({ role: m.role === "user" ? "user" : "assistant", text: m.role === "user" ? m.text : m.reply }));
     chat.push({ role: "user", text }); saveChat();
     $("clear-chat").hidden = false;
     insertBeforeAnchor(msgElement(renderMsg({ role: "user", text }, chat.length - 1, true)));
-    const initStatus = depth === "thorough" ? "1/3 Berem priložene dokumente …" : "Pregledujem priložene datoteke …";
+    const initStatus = hasFiles ? (depth === "thorough" ? "1/3 Berem priložene dokumente …" : "Pregledujem priložene datoteke …") : "Pripravljam odgovor …";
+    const showSteps = hasFiles && depth === "thorough";
     const pendingEl = msgElement(`<div class="msg ai msg-pending msg-enter" id="pending-msg" aria-live="polite">
       <div class="ai-avatar" aria-hidden="true">${icon("auto_awesome", "sm")}</div>
       <div class="ai-col">
         <div class="msg-head pending-head">AI Asistent<span class="pending-timer" id="pending-timer">0 s</span></div>
-        <div class="step-pills" id="pending-steps" ${depth === "thorough" ? "" : "hidden"}></div>
+        <div class="step-pills" id="pending-steps" ${showSteps ? "" : "hidden"}></div>
         <div class="pending-status" id="pending-status"><span class="status-pulse" aria-hidden="true"></span><span>${initStatus}</span></div>
         <details class="pending-files-wrap" id="pending-files-wrap" hidden>
           <summary id="pending-files-summary">Datoteke v obdelavi</summary>
@@ -1050,7 +1052,7 @@ INPRO.ready.then(function () {
     insertBeforeAnchor(pendingEl);
     Object.assign(live, {
       running: true, t0: Date.now(), files: [], cur: null, last: null, wait: null,
-      phase: initStatus, step: depth === "thorough" ? 1 : 0, totalSteps: depth === "thorough" ? 3 : 0, summary: null,
+      phase: initStatus, step: showSteps ? 1 : 0, totalSteps: showSteps ? 3 : 0, summary: null,
     });
     startTicker(); renderLive();
     scrollToBottom(true, false);

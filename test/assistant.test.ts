@@ -1844,3 +1844,42 @@ test("Izklop oblačnih map in samodejno čiščenje začasnih map ob odjavi, res
     assert.equal(JSON.parse(fs.readFileSync(path.join(dataRoot, "projects.json"), "utf8")).projects.length, 1);
   }, "izklop-oblak-test");
 });
+
+test("AI Asistent podpira klepet in ukaze tudi brez priloženih datotek", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { config } = await import("../server/config.ts");
+  const { loadSession, deleteSession } = await import("../src/lib/assistant/store.ts");
+  const { runAssistant } = await import("../src/lib/assistant/orchestrator.ts");
+  const sid = "33333333-3333-4333-8333-333333333333";
+  const prevKey = config.geminiKey;
+  config.geminiKey = "";
+  loadSession(sid);
+  try {
+    const events: string[] = [];
+    const msg = await runAssistant({
+      sid,
+      prompt: "Pozdravljen, kako poteka izdelava DGD dokumentacije?",
+      selected: [],
+      templates: [],
+      history: [],
+      depth: "thorough",
+      emit: (e) => { if (e.t === "phase") events.push(e.text); },
+    });
+    assert.deepEqual(msg.sources, []);
+    assert.equal(msg.stats.local, 0);
+    assert.equal(msg.stats.ocr, 0);
+    assert.doesNotMatch(msg.reply, /0 datotek/);
+    assert.ok(events.includes("Pripravljam odgovor …"));
+  } finally {
+    config.geminiKey = prevKey;
+    deleteSession(sid);
+  }
+
+  const html = fs.readFileSync(path.join(import.meta.dirname, "..", "stitch_projektai_workspace_design", "00_ai_asistent", "code.html"), "utf8");
+  assert.doesNotMatch(html, /Najprej dodajte datoteke\./);
+  assert.doesNotMatch(html, /\bon(?:click|change|submit|input)\s*=/i, "00_ai_asistent ne sme vsebovati inline handlerjev");
+  for (const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+    if (m[1].trim()) new Function(m[1]);
+  }
+});
